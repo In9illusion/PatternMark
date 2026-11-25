@@ -398,8 +398,9 @@
       font: 13px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
     .pm-card-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px;
       background: #0f172a; color: #f8fafc; }
-    .pm-badge { font-size: 10px; font-weight: 700; letter-spacing: .08em; background: #f59e0b;
-      color: #111827; border-radius: 4px; padding: 2px 5px; }
+    .pm-badge { font-size: 10px; font-weight: 700; letter-spacing: .08em;
+      background: linear-gradient(135deg, #9bd3ef, #46a5d8); color: #fff;
+      border-radius: 4px; padding: 2px 5px; }
     .pm-title { flex: 1; font-size: 12px; font-weight: 600; overflow: hidden;
       text-overflow: ellipsis; white-space: nowrap; }
     .pm-icon-btn { border: 0; background: transparent; color: #cbd5e1; font-size: 16px;

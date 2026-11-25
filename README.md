@@ -50,7 +50,8 @@ patternmark-extension/
 ├── tests/                        Node 单元测试（70 条）
 └── tools/
     ├── dom-smoke.mjs             jsdom 冒烟测试（content script 全链路，13 项）
-    └── e2e.mjs                   真实 Chrome + CDP 端到端（需要 Chrome for Testing）
+    ├── e2e.mjs                   真实 Chrome + CDP 端到端（需要 Chrome for Testing）
+    └── make-icons.py             图标生成器（浅蓝方糖 + 几何 P，可复现 16/32/48/128）
 ```
 
 **为什么全是经典脚本而不是 ES module？** MV3 的 content script 不支持 ES module，而 service worker、popup、PDF 页面又必须复用同一份逻辑。统一用 `globalThis.PM` 命名空间后：content script 直接列进 `manifest.content_scripts`，SW 用 `importScripts()`，popup / PDF 页面用 `<script>`，Node 测试用 `require()`，一份代码四处跑。
