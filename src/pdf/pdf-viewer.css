@@ -1,0 +1,136 @@
+:root {
+  --pm-bar: #0f172a;
+  --pm-accent: #f59e0b;
+  --pm-canvas: #525659;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pm-canvas);
+  font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+#toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--pm-bar);
+  color: #e2e8f0;
+  z-index: 20;
+}
+
+.pm-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--pm-accent);
+  color: #111827;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.file-name {
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+
+.spacer { flex: 1; }
+.meta { color: #94a3b8; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.tb-btn {
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tb-btn:hover { background: #334155; }
+
+#viewerContainer {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: auto;
+  background: var(--pm-canvas);
+}
+
+/* PDF.js 需要 .pdfViewer 的 padding 与居中 */
+#viewer.pdfViewer {
+  padding: 12px 0 40px;
+}
+
+.page {
+  position: relative;
+  margin: 0 auto 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  background: #fff;
+}
+
+/* 覆盖层：已学单词高亮（不修改 textLayer 结构，避免破坏选区和缩放） */
+.pm-pdf-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pm-pdf-hl {
+  position: absolute;
+  background: rgba(255, 214, 0, 0.42);
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+}
+
+#pm-loading {
+  position: fixed;
+  inset: 40px 0 0 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2e8f0;
+  z-index: 30;
+  font-size: 13px;
+}
+
+#pm-loading.hidden { display: none; }
+
+#pm-loading.error { background: #1f2937; }
+#pm-loading.error #pm-loading-text { max-width: 560px; text-align: center; line-height: 1.7; }
+
+.spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid rgba(226, 232, 240, 0.25);
+  border-top-color: var(--pm-accent);
+  animation: pm-spin 0.8s linear infinite;
+}
+
+@keyframes pm-spin { to { transform: rotate(360deg); } }
+
+/* PDF.js 的查找高亮等元素不要挡住我们的浮层 */
+.textLayer { z-index: 2; }

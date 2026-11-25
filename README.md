@@ -1,0 +1,262 @@
+# PatternMark · Chrome 英语学习扩展（Manifest V3）
+
+双击英文单词 → 无感收录；选中句子 → 即时翻译 + 句型模板；阅读时自动标记已学内容；内置 PDF.js 阅读器让 PDF 里也能双击取词。
+
+数据 **100% 存在 `chrome.storage.local`**，不依赖服务器；翻译/句型默认用本地模拟数据，配置后可直接切到 DeepSeek / OpenAI / Ollama。
+
+---
+
+## 1. 快速开始
+
+1. 打开 `chrome://extensions/`
+2. 右上角开启 **开发者模式**
+3. **加载已解压的扩展程序** → 选择本目录 `patternmark-extension`
+4. 打开任意英文网页
+5. 双击一个英文单词 → 右下角出现「已收录 xxx」
+6. 选中一句英文 → 自动弹出卡片：译文 + 句型模板（可直接编辑）→「保存句型」
+7. 点扩展图标 → 单词本 / 句型库 / 设置
+
+> PDF：默认会把 `.pdf` 链接接管到内置阅读器（设置里可关）。若想先在 Chrome 原生查看器里用，见 [第 6 节](#6-pdf-支持chrome-原生查看器与-pdfjs-阅读器)。
+
+---
+
+## 2. 目录结构
+
+```
+patternmark-extension/
+├── manifest.json                 MV3 清单
+├── icons/                        16/32/48/128 图标
+├── src/
+│   ├── lib/                      可复用的纯逻辑（经典脚本，挂到 globalThis.PM）
+│   │   ├── constants.js          存储键 / 默认设置 / 站点开关
+│   │   ├── text.js               单词判定、句子切分、Range→句子（有单元测试）
+│   │   ├── patterns.js           33 条句型规则 + 兜底模板（有单元测试）
+│   │   ├── translate.js          模拟翻译 + OpenAI 兼容接口（DeepSeek/OpenAI/Ollama）
+│   │   ├── store.js              串行化存储层、去重、兜底队列补写（有单元测试）
+│   │   └── messaging.js          消息超时/lastError/同步异常三重保护 + pending 兜底写
+│   ├── content/
+│   │   ├── content.js            双击存词、选区翻译卡片、Shadow DOM UI
+│   │   ├── highlight.js          已学单词高亮 + 已学句型结构标记
+│   │   └── content.css           高亮样式（注入页面，其余样式都在 Shadow DOM 内）
+│   ├── background/
+│   │   └── service-worker.js     唯一写入通道、右键菜单、PDF 接管、角标、诊断
+│   ├── ui/
+│   │   ├── popup.html/.css/.js   单词本 / 句型库 / 设置 / 剪贴板导入 / 导入导出
+│   └── pdf/
+│       ├── pdf-viewer.html/.css  阅读器外壳
+│       ├── pdf-viewer.js         PDF.js 初始化（模块脚本）
+│       └── pdf-bridge.js         取句 + 高亮覆盖层（不改 textLayer 结构）
+├── vendor/pdfjs/                 pdfjs-dist 4.10.38（Apache-2.0）：build/web/cmaps/standard_fonts
+├── tests/                        Node 单元测试（70 条）
+└── tools/
+    ├── dom-smoke.mjs             jsdom 冒烟测试（content script 全链路，13 项）
+    └── e2e.mjs                   真实 Chrome + CDP 端到端（需要 Chrome for Testing）
+```
+
+**为什么全是经典脚本而不是 ES module？** MV3 的 content script 不支持 ES module，而 service worker、popup、PDF 页面又必须复用同一份逻辑。统一用 `globalThis.PM` 命名空间后：content script 直接列进 `manifest.content_scripts`，SW 用 `importScripts()`，popup / PDF 页面用 `<script>`，Node 测试用 `require()`，一份代码四处跑。
+
+---
+
+## 3. 双击存词：这次为什么稳定
+
+### 3.1 旧版为什么经常失败（`_original/patternmark-extension/content.js`）
+
+| # | 旧代码 | 后果 |
+|---|---|---|
+| 1 | `dblclick` → `setTimeout(…, 50)` 再读 `getSelection()` | 50ms 是猜的。页面若在冒泡阶段 `preventDefault`、或在 `mouseup` 里清空选区，读到的就是空；反之页面晚于 50ms 才设置选区，也会读空 |
+| 2 | 只监听 `document` 冒泡阶段 | 页面 `stopPropagation()` 就收不到事件 |
+| 3 | 没有坐标兜底 | `user-select:none` 的页面永远取不到词 |
+| 4 | `document.body.innerText.indexOf(word)` 取上下文 | 取到的是**全页第一个**同名单词的上下文，不是双击的那个（长文里几乎必错） |
+| 5 | `chrome.runtime.sendMessage` 只处理 `lastError` | 扩展重载后旧页面里的脚本是「孤儿」，`sendMessage` 会**同步抛异常**（Extension context invalidated），直接冒泡成未捕获错误；MV3 SW 被回收时还可能既不回调也不报错 |
+| 6 | background 里 `get → push → set` | 连续双击两个词时两个异步任务交叉执行，后写覆盖先写 → 丢词 |
+| 7 | 去重只比对 `word` | 已存在的词永远不再更新例句，也永远不会「重新保存」 |
+
+### 3.2 现在的 7 层加固（`src/content/content.js`）
+
+1. `window.addEventListener('dblclick', handler, true)` —— **捕获阶段**，页面拦不住。
+2. 事件里**同步**读选区（`readSelection()`），不再等 50ms。
+3. 同一事件里立刻用坐标兜底：`caretPositionFromPoint` / `caretRangeFromPoint` → 取所在文本节点的单词。页面禁用选择、自定义选择、清空选区都能救回来。
+4. 仍有异步选区晚到的页面：按 `40 / 120 / 260ms` 重试，命中即停。
+5. `lib/messaging.js`：8s 超时 + `chrome.runtime.lastError` + `try/catch` 同步异常，`sendMessage` **永不抛错、永不挂死**；先检查 `chrome.runtime.id` 判断扩展上下文是否还有效。
+6. 消息失败 → 直接写 `chrome.storage.local` 的 `pm:pending:<uuid>`（每条独立 key，天然并发安全），SW 下次醒来（`onStartup` / 任意消息 / `PENDING_FLUSH`）自动补写。UI 会提示「已收录（暂存，稍后自动同步）」。
+7. SW 端所有写操作走**同一条 Promise 队列**（`store.js` 的 `enqueue`），彻底消除读-改-写竞态；同一单词 350ms 内重复触发只处理一次，同一例句 8s 内重复不计次数但会提示「已在单词本中」。
+
+另外：句子上下文改为「从选区 Range 出发，向上找最近的 `p/li/td/blockquote/h*`，在该块内按字符偏移切句」，并且句子切分处理了 `Mr. / e.g. / 9 a.m. / 引号句` 等边界（见 `text.js` 的 `sentenceAt`，有 15 条单测）。
+
+---
+
+## 4. 句子翻译 + 句型库
+
+- **触发**：`selectionchange` 去抖 350ms（可设）→ 选区 ≥3 个英文词才处理。自动模式下直接弹卡片；关掉自动模式则显示一个「译 / 句型」小按钮，或按 `Alt+S`。
+- **本地规则先行**（`patterns.js`，33 条规则，按「具体→一般」排序，命中第一条）：
+  `Not until…did`、`It was not until…that`、`Only when…did`、`Hardly/Scarcely…when`、`No sooner…than`、否定副词倒装、`Not only…but also`、`so/such…that`、`too…to`、`enough to`、`the more…the more`、`as…as`、`It takes…to`、`It is said that`、`It seems that`、虚拟语气 `It is necessary that`、形式主语 `It is + adj. + that`、`be + adj. + that`、`There is/are…that`、`There is no doubt that`、`whether…or`、`What` 从句、`with` 复合结构、非谓语完成式、`If only / I wish`、`would rather`、定语从句、`so do I`、`so that`、让步、条件……
+  每条规则都带 `name / template / tip / confidence / test(RegExp)`，`test` 的 `source` 会存进句型记录，供后续页面标记「相似结构」复用。
+- **卡片**：原文、译文、**可编辑的句型模板**、说明、`保存句型`（Ctrl/Cmd+Enter）、`复制译文`。模板按字符串去重，同一条句型反复保存只追加例句（最多 5 条）。
+- **LLM 阶段**：设置里把 provider 从 `mock` 换成 `deepseek` / `openai` / `ollama` / `custom`，填 Base URL、模型名、API Key 即生效。SW 里发 `chat/completions`，要求模型返回严格 JSON（译文 + name/template/tip），失败自动降级为模拟结果并标记「离线兜底结果」。规则匹配始终保留，用于页面上的结构标记。
+
+---
+
+## 5. 阅读时自动标记
+
+- **已学单词**：`highlight.js` 从 storage 读出全部单词，用一条合并正则（`(?<!\p{L})(word1|word2)(?!\p{L})`，按长度降序、上限 4000 个）扫描文本节点，包成 `<span class="pm-hl-word" data-pm-key>`. 悬停显示原词与收录次数，`Alt+点击` 弹出单词卡（朗读 / 从单词本删除）。
+- **已学句型**：以「块级容器」为单位拼接文本，用每条句型保存的 regex 匹配，再把字符区间映射回 DOM 包 `<span class="pm-hl-pattern">`（虚线标注 + 悬停显示句型名）。
+- **性能/安全**：跳过 `script/style/textarea/input/code/pre/svg/canvas/iframe` 与自身节点；分批 + `requestIdleCallback`；单页上限 2000 处；处理期间 mute `MutationObserver` 防止自触发死循环；`storage.onChanged` 触发增量刷新，删词会 unwrap 掉旧高亮。
+- **站点/总开关**：popup 设置里可暂停当前站点（`disabledSites`）、关闭高亮或整体停用。
+
+---
+
+## 6. PDF 支持：Chrome 原生查看器与 PDF.js 阅读器
+
+### 6.1 为什么「注入 Chrome 内置 PDF 查看器」必然失败
+
+```
+chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html?file=...
+                            ↑ Chrome PDF Viewer（组件扩展）
+```
+
+- `content_scripts.matches` / `chrome.scripting.executeScript` 的 **match pattern 只接受 `http`、`https`、`file`、`ftp`**（MV3 里 `file` 还需要用户授权）。`chrome-extension://` 不是合法 scheme，所以报 **Invalid scheme** —— 这不是写法问题，是设计上的硬限制。
+- 该页面属于**另一个扩展**（组件扩展）。Chrome 的扩展隔离模型规定：任何扩展都不能向别的扩展页面注入脚本、读取其 DOM。
+- 因此：**不存在**「往原生 PDF 查看器里塞 content script」的可行方案。所有声称做到的方案，本质都是换一个 PDF 渲染器。
+
+### 6.2 三种可行方案（本项目把 1 和 2 都做了）
+
+| 方案 | 双击取词 | 选中翻译 | 成本 | 说明 |
+|---|---|---|---|---|
+| **A. 内置 PDF.js 阅读器（推荐，已实现）** | ✅ | ✅ | 已内置 | 把 `.pdf` 链接接管到 `src/pdf/pdf-viewer.html`，阅读器是扩展自己的页面，content script 能力全部可用 |
+| **B. 剪贴板兜底（已实现）** | ⚠️ 需 Ctrl+C | ⚠️ 需 Ctrl+C | 极低 | 原生查看器里选中 → `Ctrl+C` → 点扩展图标 →「剪贴板」按钮自动分流：单词进单词本，句子进句型库（`clipboardRead` 权限） |
+| **C. 右键菜单兜底（已实现）** | 视版本 | 视版本 | 极低 | 选中文字右键 →「把「xxx」加入 PatternMark 单词本」。浏览器会把 `selectionText` 交给扩展，不依赖注入；在原生查看器里能否出现取决于 Chrome 版本，属于「有就用，没有也无害」 |
+
+> 结论：**不要试图注入 `chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai`**；要完整体验就用 PDF.js 阅读器；只想偶尔存 PDF 里的词，用剪贴板入口。
+
+### 6.3 内置阅读器是怎么工作的
+
+- `service-worker.js` 用 `chrome.webNavigation.onCommitted` 监听主框架导航，URL 以 `.pdf` 结尾就 `chrome.tabs.update` 到
+  `chrome-extension://<id>/src/pdf/pdf-viewer.html?file=<原 PDF 地址>`（3 秒内同一 tab 只接管一次，防止来回跳）。设置里可关闭。
+- 阅读器用 **pdfjs-dist 4.10.38**（已内置在 `vendor/pdfjs/`，不联网、不违反 MV3 远程代码限制）：
+  - `build/pdf.mjs` 先挂到 `globalThis.pdfjsLib`，再动态 `import` `web/pdf_viewer.mjs`（官方 viewer 组件依赖这个全局变量）；
+  - `GlobalWorkerOptions.workerSrc` 指向本地 `pdf.worker.mjs`；`isEvalSupported: false`，避免 MV3 CSP 禁止 `eval/new Function` 解析字体的问题；
+  - `cMapUrl` / `standardFontDataUrl` 指向本地，中日韩文字和内嵌标准字体都能正常显示。
+- **取句**：textLayer 是绝对定位的一堆 `span`，不能像网页那样随便包标签。`pdf-bridge.js` 按 `offsetTop/offsetLeft` 把 span 还原成「行 → 文本」，得到「页面纯文本 + 每个 span 的字符区间」，再用 Range 的起点算出点击位置在页面文本里的偏移，最后复用网页端同一个 `sentenceAt()` 切句。
+- **高亮**：用 `Range.getClientRects()` 算出每个已学单词的屏幕矩形，在页面上盖一层 `pointer-events:none` 的色块（`.pm-pdf-hl`），**完全不改动 textLayer**，缩放/重排/选区都不受影响；`pagerendered` 事件里重新计算。
+- 双击、选中翻译、翻译卡片、句型保存全部复用 content script 的同一套逻辑（`data-pm-pdf` 标记会让它跳过网页版高亮，改用覆盖层）。
+
+### 6.4 PDF 相关的已知限制
+
+- 需要 **「允许访问文件网址」** 才能打开 `file://` 的 PDF（`chrome://extensions` → 本扩展 → 详情）。
+- 需要登录/Cookie 的 PDF 地址可能 403；可点阅读器右上角「原生打开」回退。
+- 扫描版（纯图片）PDF 没有文字层，取词/翻译无从做起（需要 OCR，未实现）。
+- `.pdf` 接管靠 URL 后缀判断；没有后缀的 PDF（如 `?id=123`）不会被接管，仍走原生查看器 + 剪贴板方案。
+
+---
+
+## 7. 数据模型
+
+```js
+// chrome.storage.local
+"pm:settings"  = { enabled, autoSaveWord, showToast, minWordLength, maxWordLength,
+                   highlightWords, highlightPatterns, autoTranslateSelection, selectionDelayMs,
+                   targetLang, provider, apiKey, apiBaseUrl, apiModel,
+                   pdfTakeover, disabledSites: [], contextMenu }
+"pm:words"     = { "<小写单词>": { key, word, count, createdAt, updatedAt, lastUrl, lastTitle,
+                                   contexts: [{ sentence, url, title, ts, source }] } }
+"pm:patterns"  = { "<id>": { id, template, name, tip, src, flags, confidence, provider,
+                             createdAt, updatedAt, edited,
+                             examples: [{ sentence, translation, url, title, ts }] } }
+"pm:meta"      = { version, installedAt }
+"pm:diag"      = [ { kind, ... } ]                    // 最近 40 条诊断事件
+"pm:pending:<id>" = { type: "word"|"pattern", payload, ts }   // 兜底队列
+```
+
+用「对象 map + 小写 key」而不是数组：去重是 O(1)、并发写不会互相覆盖、popup 直接 `Object.values`。
+
+---
+
+## 8. 接入真实模型
+
+设置 → 翻译 / 句型模型：
+
+| provider | Base URL | 模型示例 | 需要 Key |
+|---|---|---|---|
+| `mock`（默认） | — | — | 否 |
+| `deepseek` | `https://api.deepseek.com/v1` | `deepseek-chat` | 是 |
+| `openai` | `https://api.openai.com/v1` | `gpt-4o-mini` | 是 |
+| `ollama` | `http://127.0.0.1:11434/v1` | `qwen2.5:7b` | 否 |
+| `custom` | 任意 OpenAI 兼容地址 | — | 视服务而定 |
+
+Key 只存在本机 `chrome.storage.local`，请求由 service worker 发出（不受页面 CORS 影响）。想换成别的模型只需改 `src/lib/translate.js` 里的 `callLLM()`。
+
+---
+
+## 9. 权限说明
+
+| 权限 | 用途 |
+|---|---|
+| `storage` | 全部数据本地保存 |
+| `contextMenus` | 右键存词 / 存句型（PDF 兜底入口） |
+| `webNavigation` | 识别 `.pdf` 导航并接管到内置阅读器 |
+| `clipboardRead` | 原生 PDF 查看器的剪贴板兜底 |
+| `host_permissions: http/https/file` | 在网页里注入 content script、读取 PDF 字节 |
+
+---
+
+## 10. 测试
+
+```bash
+# 1) 纯逻辑 + 清单完整性（79 条）
+node tests/text.test.mjs        # 16 条：单词判定 / 句子切分 / PDF 换行
+node tests/patterns.test.mjs    # 39 条：33 条句型规则 + 兜底 + 正则可重建
+node tests/store.test.mjs       # 16 条：并发写入不丢词 / 去重 / 兜底队列 / 导入导出
+node tests/manifest.test.mjs    #  8 条：manifest 合法性、引用文件、权限、依赖顺序
+
+# 2) content script 全链路（jsdom，13 项：双击→存词→高亮→卡片→句型→兜底队列）
+npm i jsdom
+node tools/dom-smoke.mjs
+
+# 3) 真实 Chrome 端到端（需要 Chrome for Testing，见脚本头部说明）
+CHROME_PATH="C:\path\to\chrome.exe" node tools/e2e.mjs
+```
+
+### 已实际跑通的结果（Chrome for Testing 158 / Windows）
+
+`node tools/e2e.mjs` → **21 / 21 通过**，覆盖：
+
+| 检查项 | 结果 |
+|---|---|
+| 扩展被 Chrome 加载（service worker 运行中） | ✅ |
+| content script 注入（`data-pm-ready`） | ✅ |
+| 双击网页单词写入 `chrome.storage.local` | ✅ count=1 |
+| 记录所在句子（不是全页第一个同名词） | ✅ |
+| 记录来源 URL / 页面标题 | ✅ |
+| 已学单词在页面上高亮 | ✅ 2 处 |
+| 选中句子弹出翻译 / 句型卡片 | ✅ 命中「Not until … did」规则 |
+| 译文非空、模板非空 | ✅ |
+| 句型写入句型库（含例句与译文） | ✅ |
+| 已学句型在页面上标记相似结构 | ✅ 1 处 |
+| popup 正常渲染 | ✅「1 个单词 · 1 条句型」 |
+| popup 无未捕获异常 | ✅ |
+| PDF 阅读器渲染页面与文字层 | ✅ pages=1, spans=16 |
+| PDF 文字层能定位目标词 | ✅ |
+| **PDF 里双击也能存词** | ✅ count 1 → 2 |
+| PDF 例句来自页面文字层（而不是网页） | ✅ |
+| PDF 已学单词高亮覆盖层 | ✅ |
+| 诊断日志无写入失败 | ✅ |
+
+> `node --test` 在部分受限环境会因 `spawn EPERM`（沙箱禁止管道）失败，直接 `node 文件` 运行即可，测试框架是 Node 内置 `node:test`。
+> 正式版 Chrome（Branded Chrome）137+ 已禁止 `--load-extension`，自动化 E2E 请用 Chrome for Testing；手动「加载已解压的扩展程序」不受影响。
+
+---
+
+## 11. 已知限制 / 后续可做
+
+- 扫描版 PDF 无文字层（需 OCR）。
+- 句子切分是规则式的，极长/无标点的意识流文本会切得粗；接 LLM 后可让模型直接返回句子边界。
+- 句型规则是启发式的（33 条 + 兜底），可继续补充；LLM 返回的模板虽然更准，但「结构标记」仍依赖本地 regex，若模型模板没有对应 regex 则不会标注。
+- 高亮对超长页面（>6000 文本节点）只扫描前一部分，避免卡顿。
+- 未做「按遗忘曲线复习」「发音音频缓存」「同步到云端」——数据结构已经预留了 `count/updatedAt/contexts`，直接加即可。
+
+## 12. 许可
+
+- 本项目代码：[MIT](LICENSE)
+- 内置的 pdf.js（`vendor/pdfjs/`）：Apache-2.0，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- 你的 API Key 只存在本机 `chrome.storage.local`，不会进入仓库
+

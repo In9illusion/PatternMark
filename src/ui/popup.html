@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>PatternMark</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="hdr">
+    <div class="brand">
+      <span class="logo">PM</span>
+      <div class="brand-text">
+        <div class="name">PatternMark</div>
+        <div class="sub" id="stats">加载中…</div>
+      </div>
+    </div>
+    <button id="btn-clip" class="ghost" title="把剪贴板里的单词或句子存入（PDF 兜底入口）">剪贴板</button>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="words">单词本</button>
+    <button class="tab" data-tab="patterns">句型库</button>
+    <button class="tab" data-tab="settings">设置</button>
+  </nav>
+
+  <main>
+    <section id="pane-words" class="pane">
+      <input id="search" class="search" type="search" placeholder="搜索单词 / 例句 / 页面标题">
+      <div id="word-list" class="list"></div>
+    </section>
+
+    <section id="pane-patterns" class="pane hidden">
+      <div id="pattern-list" class="list"></div>
+    </section>
+
+    <section id="pane-settings" class="pane hidden">
+      <div class="group">
+        <label class="row"><input type="checkbox" id="s-enabled"> 启用 PatternMark</label>
+        <label class="row"><input type="checkbox" id="s-autosave"> 双击自动收录单词</label>
+        <label class="row"><input type="checkbox" id="s-toast"> 保存时显示轻提示</label>
+        <label class="row"><input type="checkbox" id="s-hlwords"> 高亮已学单词</label>
+        <label class="row"><input type="checkbox" id="s-hlpatterns"> 标记已学句型</label>
+        <label class="row"><input type="checkbox" id="s-autotranslate"> 选中句子自动翻译</label>
+        <label class="row"><input type="checkbox" id="s-pdf"> 用 PatternMark 阅读器打开 PDF</label>
+        <label class="row"><input type="checkbox" id="s-ctx"> 右键菜单（PDF 兜底）</label>
+      </div>
+
+      <div class="group">
+        <div class="label">翻译 / 句型模型</div>
+        <select id="s-provider"></select>
+        <input id="s-base" type="text" placeholder="API Base URL">
+        <input id="s-model" type="text" placeholder="模型名">
+        <input id="s-key" type="password" placeholder="API Key（只存在本机）">
+        <button id="s-save-model" class="primary">保存模型配置</button>
+        <div class="hint">默认「模拟数据」完全不联网。接入 DeepSeek/OpenAI/Ollama 后，译文与句型由模型生成；页面上的「相似句型标记」仍使用本地规则。</div>
+      </div>
+
+      <div class="group">
+        <div class="label">本站 <code id="s-host">—</code></div>
+        <button id="s-toggle-site" class="ghost">暂停本站</button>
+        <div id="s-sites" class="sites"></div>
+      </div>
+
+      <div class="group">
+        <div class="label">诊断 · 最近事件</div>
+        <div id="s-diag" class="diag"></div>
+        <div class="row-btns">
+          <button id="s-flush" class="ghost">同步暂存数据</button>
+          <button id="s-reset" class="danger">清空全部数据</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ftr">
+    <span id="status" class="status"></span>
+    <button id="btn-export" class="ghost">导出 JSON</button>
+    <label class="ghost file-label">导入<input id="file-import" type="file" accept="application/json" hidden></label>
+  </footer>
+
+  <script src="../lib/constants.js"></script>
+  <script src="../lib/text.js"></script>
+  <script src="../lib/messaging.js"></script>
+  <script src="../lib/patterns.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

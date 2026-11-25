@@ -1,0 +1,33 @@
+/* PatternMark · 注入到页面的最小样式（只负责高亮，UI 全部在 Shadow DOM 里） */
+
+.pm-hl-word {
+  background-color: rgba(255, 214, 0, 0.34) !important;
+  border-radius: 2px;
+  cursor: help;
+  padding: 0 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.pm-hl-word:hover {
+  background-color: rgba(255, 214, 0, 0.6) !important;
+}
+
+.pm-hl-pattern {
+  text-decoration: underline dotted rgba(234, 88, 12, 0.9) !important;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pm-hl-word {
+    background-color: rgba(250, 204, 21, 0.28) !important;
+  }
+}
+
+@media print {
+  .pm-hl-word {
+    background-color: transparent !important;
+    border-bottom: 1px solid #999;
+  }
+}

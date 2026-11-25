@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "PatternMark",
+  "version": "0.3.0",
+  "description": "Double-click a word to save it to your vocabulary notebook.",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PatternMark 单词本"
+  }
+}

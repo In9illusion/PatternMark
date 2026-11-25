@@ -1,0 +1,9 @@
+.patternmark-word-highlight {
+  background: #fff3cd;
+  border-bottom: 2px solid #ffc107;
+  cursor: help;
+}
+
+#patternmark-tooltip button:hover {
+  opacity: 0.9;
+}

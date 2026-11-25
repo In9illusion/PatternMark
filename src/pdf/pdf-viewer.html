@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-pm-pdf="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PatternMark PDF</title>
+  <link rel="stylesheet" href="../../vendor/pdfjs/web/pdf_viewer.css">
+  <link rel="stylesheet" href="pdf-viewer.css">
+</head>
+<body>
+  <header id="toolbar">
+    <span class="pm-logo">PM</span>
+    <span id="file-name" class="file-name" title="">PDF</span>
+    <span class="spacer"></span>
+    <span id="page-info" class="meta">– / –</span>
+    <button id="zoom-out" class="tb-btn" title="缩小">−</button>
+    <button id="zoom-in" class="tb-btn" title="放大">＋</button>
+    <button id="fit" class="tb-btn" title="适应宽度">适宽</button>
+    <button id="open-raw" class="tb-btn" title="用 Chrome 原生查看器打开">原生打开</button>
+  </header>
+
+  <div id="viewerContainer">
+    <div id="viewer" class="pdfViewer"></div>
+  </div>
+
+  <div id="pm-loading">
+    <div class="spinner"></div>
+    <div id="pm-loading-text">正在加载 PDF…</div>
+  </div>
+
+  <script src="../lib/constants.js"></script>
+  <script src="../lib/text.js"></script>
+  <script src="../lib/patterns.js"></script>
+  <script src="../lib/translate.js"></script>
+  <script src="../lib/messaging.js"></script>
+  <script src="../content/highlight.js"></script>
+  <script src="../content/content.js"></script>
+  <script src="pdf-bridge.js"></script>
+  <script type="module" src="pdf-viewer.js"></script>
+</body>
+</html>

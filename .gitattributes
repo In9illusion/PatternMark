@@ -1,0 +1,8 @@
+* text=auto
+
+# 二进制资源不要做换行转换
+*.png binary
+*.pfb binary
+*.ttf binary
+*.bcmap binary
+*.zip binary

@@ -1,0 +1,20 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # 不用 node --test（部分环境 spawn 受限），直接逐个文件运行，内置 node:test 会正常上报
+      - run: node tests/manifest.test.mjs
+      - run: node tests/text.test.mjs
+      - run: node tests/patterns.test.mjs
+      - run: node tests/store.test.mjs
