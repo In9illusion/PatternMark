@@ -1,6 +1,6 @@
 # 第三方组件与许可
 
-本项目自身代码以 [MIT](LICENSE) 许可发布。以下第三方组件随扩展一起分发，遵循各自许可。
+本项目自身代码以 [PolyForm Noncommercial 1.0.0](LICENSE) 许可发布（**禁止商业使用**）。以下第三方组件随扩展一起分发，遵循各自许可。
 
 ## PDF.js (pdfjs-dist)
 
@@ -27,4 +27,4 @@
 
 ## 图标
 
-`icons/` 下的图标为本项目自制（Python Pillow 生成），随项目以 MIT 许可发布。
+`icons/` 下的图标为本项目自制（Python Pillow 生成），随项目以同一许可（PolyForm Noncommercial 1.0.0）发布。

@@ -281,7 +281,9 @@ CHROME_PATH="C:\path\to\chrome.exe" node tools/e2e.mjs
 
 ## 12. 许可
 
-- 本项目代码：[MIT](LICENSE)
-- 内置的 pdf.js（`vendor/pdfjs/`）：Apache-2.0，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
-- 你的 API Key 只存在本机 `chrome.storage.local`，不会进入仓库
+本项目采用 **[PolyForm Noncommercial 1.0.0](LICENSE)**：允许个人学习、研究、教学、慈善/公共机构等**非商业**用途，**禁止任何商业使用**；如需商业授权，请通过仓库 Issues 联系。
+
+内置的 pdf.js（`vendor/pdfjs/`）为 Apache-2.0，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+你的 API Key 只存在本机 `chrome.storage.local`，不会进入仓库。
 
