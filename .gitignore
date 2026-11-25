@@ -1,5 +1,6 @@
-﻿node_modules/
+node_modules/
 _e2e/
+_shots/
 _preview/
 *.log
 __pycache__/

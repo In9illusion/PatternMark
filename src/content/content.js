@@ -422,8 +422,8 @@
     .pm-btn { border: 0; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600;
       cursor: pointer; background: #e2e8f0; color: #0f172a; }
     .pm-btn:hover { background: #cbd5e1; }
-    .pm-btn.primary { background: #f59e0b; color: #111827; }
-    .pm-btn.primary:hover { background: #fbbf24; }
+    .pm-btn.primary { background: linear-gradient(135deg, #4fa9d9, #2c82b2); color: #fff; }
+    .pm-btn.primary:hover { background: linear-gradient(135deg, #62b4e0, #3690c2); }
     .pm-btn:disabled { opacity: .55; cursor: default; }
     .pm-status { font-size: 11px; color: #16a34a; }
     .pm-mini { position: fixed; pointer-events: auto; display: flex; align-items: center; gap: 4px;

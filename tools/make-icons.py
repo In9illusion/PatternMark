@@ -1,17 +1,17 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """
-PatternMark å›¾æ ‡ç”Ÿæˆå™¨
+PatternMark 图标生成器
 
-é£Žæ ¼ï¼šæ¸…çˆ½æµ…è“ + å¤§ç•™ç™½ + åœ†è§’æ–¹ç³–ï¼ˆå‚è€ƒ adaptionlabs.ai çš„
-#E9F4FA / #46A5D8 / #FAFAFA ä½“ç³»ï¼‰ï¼Œå•è‰²å¤§å—é¢ã€æ— æ–‡å­—ï¼Œ
-16/32 å°å°ºå¯¸è‡ªåŠ¨åŽ»ç»†èŠ‚ï¼ˆåŽ»æŽ‰ä¸‹åˆ’æ¡ã€åŠ ç²—ç¬”ç”»ï¼‰ï¼Œä¿è¯ä»»åŠ¡æ é‡Œæ¸…æ¥šã€‚
+风格：清爽浅蓝 + 大留白 + 圆角方糖（参考 adaptionlabs.ai 的
+#E9F4FA / #46A5D8 / #FAFAFA 体系），单色大块面、无文字，
+16/32 小尺寸自动去细节（去掉下划条、加粗笔画），保证任务栏里清楚。
 
-ç”¨æ³•ï¼š
-    python tools/make-icons.py preview                 # å››æ–¹æ¡ˆå¯¹æ¯”
-    python tools/make-icons.py zoom                    # 16px æ”¾å¤§æ£€æŸ¥
-    python tools/make-icons.py apply --concept ice-p   # å†™å…¥ icons/
+用法：
+    python tools/make-icons.py preview                 # 四方案对比
+    python tools/make-icons.py zoom                    # 16px 放大检查
+    python tools/make-icons.py apply --concept ice-p   # 写入 icons/
 
-ä¾èµ–ï¼šPillowã€numpy
+依赖：Pillow、numpy
 """
 from __future__ import annotations
 
@@ -22,21 +22,21 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw
 
-# ---- é…è‰²ï¼ˆå‚è€ƒ adaptionlabs.ai ç«™ç‚¹è‰²ï¼Œä»…ä½œé£Žæ ¼å‚è€ƒï¼‰---------------------
+# ---- 配色（参考 adaptionlabs.ai 站点色，仅作风格参考）---------------------
 ICE = (233, 244, 250)        # #E9F4FA
 SKY = (70, 165, 216)         # #46A5D8
-SKY_DEEP = (44, 130, 178)    # ç™½åº•ä¸Šçš„æ·±è“ï¼Œä¿è¯å¯¹æ¯”åº¦
-SKY_LIGHT = (96, 172, 210)   # æ¬¡çº§è“ï¼ˆä¸‹åˆ’æ¡ï¼‰
-SKY_SOFT = (169, 218, 240)   # è“åº•æ¸å˜èµ·ç‚¹
+SKY_DEEP = (44, 130, 178)    # 白底上的深蓝，保证对比度
+SKY_LIGHT = (96, 172, 210)   # 次级蓝（下划条）
+SKY_SOFT = (169, 218, 240)   # 蓝底渐变起点
 LINE = (219, 235, 244)
 
-SS = 8  # è¶…é‡‡æ ·
+SS = 8  # 超采样
 
 CONCEPTS = {
-    "ice-p": "å†°è“æ¸å˜åº• + è“è‰²å‡ ä½• Pï¼ˆæ¸…çˆ½ã€æœ‰å±‚æ¬¡ï¼ŒæŽ¨èï¼‰",
-    "ice-ring": "ç™½åº• + æžæµ…æè¾¹ + è“è‰² Pï¼ˆæœ€å¹²å‡€ã€æœ€æŽ¥è¿‘ Adaption ç•™ç™½æ„Ÿï¼‰",
-    "sky-p": "è“æ¸å˜æ–¹ç³– + ç™½è‰² Pï¼ˆå¯¹æ¯”æœ€å¼ºï¼Œæ·±è‰²å·¥å…·æ ä¹Ÿæ¸…æ¥šï¼‰",
-    "line-p": "è“æè¾¹ + è“ P çš„çº¿æ€§å›¾æ ‡ï¼ˆè½»é‡ï¼Œåƒæ–°æ´¾ AI å·¥å…·ï¼‰",
+    "ice-p": "冰蓝渐变底 + 蓝色几何 P（清爽、有层次，推荐）",
+    "ice-ring": "白底 + 极浅描边 + 蓝色 P（最干净、最接近 Adaption 留白感）",
+    "sky-p": "蓝渐变方糖 + 白色 P（对比最强，深色工具栏也清楚）",
+    "line-p": "蓝描边 + 蓝 P 的线性图标（轻量，像新派 AI 工具）",
 }
 
 
@@ -79,7 +79,7 @@ def punch(layer: Image.Image, shape_fn) -> Image.Image:
 
 
 def draw_p(layer: Image.Image, s: int, color, bar_color, *, bar: bool, weight: float = 1.0) -> None:
-    """å‡ ä½• Pï¼šç«–ç¬” + åœ†è§’ç¢—å½¢ï¼ˆæŒ–ç©ºï¼‰ï¼Œå¯é€‰ä¸‹åˆ’æ¡"""
+    """几何 P：竖笔 + 圆角碗形（挖空），可选下划条"""
     stem_w = s * 0.150 * weight
     stem_x = s * 0.320
     top = s * 0.215

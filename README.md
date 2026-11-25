@@ -14,6 +14,20 @@ PatternMark 是为「在浏览器里读英文」做的 Chrome 扩展。双击任
 
 > 79 条单元测试 + jsdom 全链路测试 + 真实 Chrome 端到端测试（21 项）。
 
+## 截图
+
+**网页阅读**：已学单词自动高亮，选中句子立刻给出译文和句型模板（模板可直接改）。
+
+![网页阅读：已学单词高亮 + 翻译与句型卡片](docs/screenshots/reading.png)
+
+**单词本与句型库**（点扩展图标打开）：
+
+<img src="docs/screenshots/popup.png" width="340" alt="单词本与句型库">
+
+**内置 PDF 阅读器**：PDF 里同样双击取词、选中翻译、已学词高亮。
+
+![PDF 阅读器](docs/screenshots/pdf.png)
+
 ---
 
 ## 1. 快速开始

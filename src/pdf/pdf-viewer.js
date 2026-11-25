@@ -99,6 +99,7 @@ async function main() {
 
   eventBus.on('pagesinit', () => {
     viewer.currentScaleValue = 'page-width';
+    els.pageInfo.textContent = (viewer.currentPageNumber || 1) + ' / ' + (viewer.pagesCount || '–');
     hideLoading();
   });
 
