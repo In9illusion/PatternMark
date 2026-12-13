@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PatternMark · 双击记词与句型库",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "双击英文单词自动收录；选中句子即时翻译并提取句型、标注句子成分；阅读时高亮已学内容；内置 PDF 阅读器。数据全部保存在本地。",
   "minimum_chrome_version": "116",
   "icons": {

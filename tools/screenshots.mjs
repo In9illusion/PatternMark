@@ -149,8 +149,41 @@ function startServer() {
         return;
       }
       if (url.pathname === '/v1/chat/completions' && req.method === 'POST') {
-        req.on('data', () => {});
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+        });
         req.on('end', () => {
+          let payload = {};
+          try {
+            payload = JSON.parse(body);
+          } catch (_err) {
+            payload = {};
+          }
+          const userMsg = ((payload.messages || []).find((m) => m.role === 'user') || {}).content || '';
+
+          // 批量补释义请求：user 里是 {"words":[...]}
+          if (userMsg.includes('"words"')) {
+            let words = [];
+            try {
+              words = (JSON.parse(userMsg).words || []);
+            } catch (_err) {
+              words = [];
+            }
+            const meanings = words.map((w) => ({
+              word: w.word,
+              zh: 'n. 示例释义',
+              en: 'demo definition'
+            }));
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.end(
+              JSON.stringify({
+                choices: [{ message: { role: 'assistant', content: JSON.stringify({ meanings }) } }]
+              })
+            );
+            return;
+          }
+
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(
             JSON.stringify({
@@ -482,6 +515,32 @@ async function main() {
     })()`
   );
   console.log('popup list scroll:', JSON.stringify(scrollInfo));
+
+  // ---- 3.7 验证设置页的「批量补释义」入口 ---------------------------
+  const settingsProbe = await evaluate(
+    popup.sessionId,
+    `(() => {
+      const tab = document.querySelector('.tab[data-tab="settings"]');
+      if (tab) tab.click();
+      const hint = document.getElementById('meaning-hint');
+      const btn = document.getElementById('s-backfill');
+      return { hint: hint && hint.textContent, disabled: btn && btn.disabled };
+    })()`
+  );
+  console.log('settings meaning:', JSON.stringify(settingsProbe));
+
+  // 点一下「补全缺失释义」，验证批量补全链路
+  if (settingsProbe && settingsProbe.disabled === false) {
+    await evaluate(popup.sessionId, `(document.getElementById('s-backfill').click(), true)`);
+    const after = await waitFor(async () => {
+      const text = await evaluate(
+        popup.sessionId,
+        `(document.getElementById('meaning-hint') || {}).textContent || ''`
+      );
+      return /全部|完成/.test(text) ? text : null;
+    }, 30000, 500);
+    console.log('backfill result:', JSON.stringify(after));
+  }
 
   // ---- 4. PDF 阅读器 -------------------------------------------------
   const printTarget = await open(`http://127.0.0.1:${HTTP_PORT}/pdf-source.html`, 900, 1200);

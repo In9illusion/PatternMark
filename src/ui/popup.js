@@ -30,16 +30,18 @@
   }
 
   async function loadAll() {
-    const [wordsRes, patternsRes, settingsRes, statsRes] = await Promise.all([
+    const [wordsRes, patternsRes, settingsRes, statsRes, meaningRes] = await Promise.all([
       PM.send({ type: 'WORDS_LIST' }),
       PM.send({ type: 'PATTERNS_LIST' }),
       PM.send({ type: 'SETTINGS_GET' }),
-      PM.send({ type: 'STATS' })
+      PM.send({ type: 'STATS' }),
+      PM.send({ type: 'MEANINGS_STATUS' })
     ]);
     state.words = (wordsRes && wordsRes.words) || [];
     state.patterns = (patternsRes && patternsRes.patterns) || [];
     state.settings = (settingsRes && settingsRes.settings) || PM.mergeSettings({});
     state.diag = (statsRes && statsRes.diag) || [];
+    state.meaningStatus = meaningRes && meaningRes.ok ? meaningRes : { total: state.words.length, missing: 0 };
 
     try {
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -359,8 +361,7 @@
     $('s-key').value = s.apiKey || '';
     updateModelPlaceholders();
 
-    $('s-host').textContent = state.host || '（当前标签页不可用）';
-    $('s-toggle-site').textContent = state.settings.disabledSites.includes(state.host) ? '恢复本站' : '暂停本站';
+    $('s-host').textContent = state.host || '（当前标签页不可用）';    $('s-toggle-site').textContent = state.settings.disabledSites.includes(state.host) ? '恢复本站' : '暂停本站';
     $('s-toggle-site').disabled = !state.host;
 
     const sites = $('s-sites');
@@ -378,6 +379,27 @@
     });
 
     renderDiag();
+    renderMeaningStatus();
+  }
+
+  function renderMeaningStatus() {
+    const status = state.meaningStatus || { total: 0, missing: 0 };
+    const hint = $('meaning-hint');
+    const btn = $('s-backfill');
+    if (!status.total) {
+      hint.textContent = '还没有单词。';
+      btn.disabled = true;
+      return;
+    }
+    if (!status.missing) {
+      hint.textContent = '全部 ' + status.total + ' 个单词都有释义了。';
+      btn.disabled = true;
+      return;
+    }
+    const mock = (state.settings.provider || 'mock') === 'mock';
+    hint.textContent =
+      status.missing + ' / ' + status.total + ' 个单词缺释义' + (mock ? '（先在下方配置模型）' : '');
+    btn.disabled = mock;
   }
 
   function updateModelPlaceholders() {
@@ -478,6 +500,8 @@
 
     $('s-toggle-site').addEventListener('click', () => toggleSite(state.host));
 
+    $('s-backfill').addEventListener('click', backfillMeanings);
+
     $('s-flush').addEventListener('click', async () => {
       const res = await PM.send({ type: 'PENDING_FLUSH' });
       if (res && res.ok) setStatus('已同步 ' + (res.drained || 0) + ' 条暂存数据');
@@ -567,6 +591,38 @@
       setStatus(res.kind === 'word' ? '已收录 ' + (res.word || text) : '已保存句型');
     } else {
       setStatus('保存失败：' + ((res && res.error) || '未知错误'), true);
+    }
+  }
+
+  async function backfillMeanings() {
+    const btn = $('s-backfill');
+    btn.disabled = true;
+    let updatedTotal = 0;
+    try {
+      for (let round = 0; round < 30; round += 1) {
+        const res = await PM.send({ type: 'MEANINGS_BACKFILL', batch: 20 }, 120000);
+        if (!res || !res.ok) {
+          setStatus(
+            res && res.error === 'mock-provider'
+              ? '先在设置里配置模型'
+              : '补全失败：' + ((res && res.error) || '未知错误'),
+            true
+          );
+          break;
+        }
+        updatedTotal += res.updated || 0;
+        setStatus('已补 ' + updatedTotal + ' 个，剩 ' + res.remaining + ' 个');
+        if (!res.remaining) break;
+        if (!res.updated) {
+          setStatus('这批没有返回结果，稍后再试', true);
+          break;
+        }
+      }
+      await loadAll();
+      renderAll();
+      setStatus(updatedTotal ? '释义补全完成：' + updatedTotal + ' 个' : '没有需要补的单词');
+    } finally {
+      renderMeaningStatus();
     }
   }
 

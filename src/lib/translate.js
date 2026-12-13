@@ -61,9 +61,23 @@
     if (!text) return null;
     let s = String(text).trim();
     s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
-    const start = s.indexOf('{');
-    const end = s.lastIndexOf('}');
-    if (start === -1 || end === -1 || end <= start) return null;
+    try {
+      return JSON.parse(s);
+    } catch (_err) {
+      /* 继续尝试截取 */
+    }
+    const objStart = s.indexOf('{');
+    const arrStart = s.indexOf('[');
+    let start = -1;
+    let end = -1;
+    if (arrStart !== -1 && (objStart === -1 || arrStart < objStart)) {
+      start = arrStart;
+      end = s.lastIndexOf(']');
+    } else if (objStart !== -1) {
+      start = objStart;
+      end = s.lastIndexOf('}');
+    }
+    if (start === -1 || end <= start) return null;
     try {
       return JSON.parse(s.slice(start, end + 1));
     } catch (_err) {
@@ -225,5 +239,73 @@
     }
   }
 
-  PM.translate = { analyze, mockTranslate, extractJson, buildPrompt, translateWord };
+  /**
+   * 批量释义：一次请求给多个单词（每个单词带它所在的句子做上下文）。
+   * @param {{words: Array<{word:string, sentence?:string}>, settings: object}} args
+   * @returns {Promise<Array<{word:string, zh:string, en:string}>>}
+   */
+  async function translateWords({ words, settings }) {
+    const list = (Array.isArray(words) ? words : []).filter((w) => w && w.word);
+    if (!list.length) return [];
+    const provider = (settings && settings.provider) || 'mock';
+    if (provider === 'mock') return [];
+
+    const baseUrl = (settings.apiBaseUrl || DEFAULT_BASE[provider] || '').replace(/\/+$/, '');
+    const model = settings.apiModel || DEFAULT_MODEL[provider] || '';
+    if (!baseUrl) throw new Error('未配置 API Base URL');
+    if (!model) throw new Error('未配置模型名称');
+    if (provider !== 'ollama' && !settings.apiKey) throw new Error('未配置 API Key');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+      const resp = await fetch(baseUrl + '/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(settings.apiKey ? { Authorization: 'Bearer ' + settings.apiKey } : {})
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          messages: [
+            {
+              role: 'system',
+              content:
+                '你是一部英汉词典。输入是 {"words":[{"word":"...","sentence":"..."}]}，' +
+                '请为每一个单词给出释义，sentence 只作语境参考。输出严格 JSON（不要 markdown 代码块）：' +
+                '{"meanings":[{"word":"原词","zh":"中文释义，含词性，20字以内","en":"short English definition, at most 20 words"}]}。' +
+                '必须覆盖输入里的每一个单词，不要遗漏，也不要加解释性文字。'
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                words: list.map((w) => ({ word: w.word, sentence: w.sentence || '' }))
+              })
+            }
+          ]
+        }),
+        signal: controller.signal
+      });
+      if (!resp.ok) throw new Error('释义接口 ' + resp.status);
+      const data = await resp.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content
+        : '';
+      const parsed = extractJson(content);
+      if (!parsed) throw new Error('批量释义无法解析');
+      return Array.isArray(parsed) ? parsed : parsed.meanings || parsed.words || [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  PM.translate = {
+    analyze,
+    mockTranslate,
+    extractJson,
+    buildPrompt,
+    translateWord,
+    translateWords
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

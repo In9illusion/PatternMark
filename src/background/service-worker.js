@@ -14,6 +14,7 @@ importScripts(
   '../lib/text.js',
   '../lib/patterns.js',
   '../lib/segments.js',
+  '../lib/meanings.js',
   '../lib/translate.js',
   '../lib/store.js'
 );
@@ -138,6 +139,39 @@ const handlers = {
   async CLEAR_CACHE() {
     await store.clearCache();
     return { ok: true };
+  },
+
+  /** 批量补释义：一次调用处理一批，popup 循环调用直到 remaining === 0 */
+  async MEANINGS_BACKFILL(msg) {
+    const settings = await getSettings();
+    if (!settings || settings.provider === 'mock') {
+      return { ok: false, error: 'mock-provider' };
+    }
+    const batch = Math.min(Math.max(Number(msg && msg.batch) || 20, 1), 30);
+    const all = await store.listWords();
+    const todo = PM.meanings.missing(all, batch);
+    if (!todo.length) return { ok: true, updated: 0, remaining: 0 };
+
+    const raw = await PM.translate.translateWords({ words: todo, settings });
+    const normalized = PM.meanings.normalizeBatch(raw, todo);
+    let updated = 0;
+    for (const item of normalized) {
+      const res = await store.updateWordMeaning(item.key, { zh: item.zh, en: item.en });
+      if (!res.ok) continue;
+      updated += 1;
+      await store.putCached(
+        store._hashId(['word', settings.provider, settings.apiModel, item.key].join('|')),
+        { zh: item.zh, en: item.en }
+      );
+    }
+    const remaining = PM.meanings.missing(await store.listWords(), 99999).length;
+    return { ok: true, updated, remaining, requested: todo.length };
+  },
+
+  async MEANINGS_STATUS() {
+    const all = await store.listWords();
+    const missing = PM.meanings.missing(all, 99999).length;
+    return { ok: true, total: all.length, missing };
   },
 
   async SETTINGS_GET() {

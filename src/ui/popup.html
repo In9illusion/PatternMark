@@ -58,6 +58,13 @@
       </div>
 
       <div class="group">
+        <div class="label">单词释义</div>
+        <div class="hint" id="meaning-hint">检查中…</div>
+        <button id="s-backfill" class="ghost">补全缺失释义</button>
+        <div class="hint">逐批请求模型，每批 20 个词；已补过的会跳过，重复运行不会重复消耗。</div>
+      </div>
+
+      <div class="group">
         <div class="label">本站 <code id="s-host">—</code></div>
         <button id="s-toggle-site" class="ghost">暂停本站</button>
         <div id="s-sites" class="sites"></div>
