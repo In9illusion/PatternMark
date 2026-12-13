@@ -30,6 +30,7 @@
     lastWordSave: { key: '', ts: 0 },
     lastAnalyze: { text: '', ts: 0 },
     selectionTimer: 0,
+    suppressUntil: 0,
     pointer: { x: 0, y: 0, ts: 0, target: null },
     card: null,
     pdfMode: false,
@@ -268,6 +269,8 @@
 
   async function analyzeSelection(text, rect) {
     const now = Date.now();
+    // 用户刚按了 Ctrl/Cmd+C（说明他只想复制），这次不翻译、不花 token
+    if (now < state.suppressUntil) return;
     if (state.lastAnalyze.text === text && now - state.lastAnalyze.ts < 1500) return;
     state.lastAnalyze = { text, ts: now };
     hideMiniButton();
@@ -354,6 +357,13 @@
       hideMiniButton();
       return;
     }
+    // Ctrl/Cmd+C：说明用户只是想复制，取消这次自动翻译（省钱、也不打扰复制）
+    if ((event.ctrlKey || event.metaKey) && (event.key === 'c' || event.key === 'C')) {
+      state.suppressUntil = Date.now() + 1200;
+      clearTimeout(state.selectionTimer);
+      hideMiniButton();
+      return;
+    }
     // Alt+S：手动翻译当前选区（自动翻译关闭时的入口）
     if (event.altKey && (event.key === 's' || event.key === 'S')) {
       const sel = readSelection();
@@ -361,6 +371,7 @@
       const text = PM.text.collapseSpace(sel.text);
       if (!PM.text.isSentenceLike(text)) return;
       const rect = selectionRect(sel.range) || { left: 24, top: 80, right: 24, bottom: 80, width: 0, height: 0 };
+      state.suppressUntil = 0; // 手动触发一律放行
       analyzeSelection(text, rect);
     }
   }
@@ -621,8 +632,16 @@
     }
     card.saveBtn.disabled = false;
     card.copyBtn.disabled = false;
-    card.status.textContent = result && result.degraded ? '离线兜底结果' : '';
-    card.status.style.color = result && result.degraded ? '#b45309' : '#16a34a';
+    if (result && result.cached) {
+      card.status.textContent = '缓存结果 · 未消耗额度';
+      card.status.style.color = '#64748b';
+    } else if (result && result.degraded) {
+      card.status.textContent = '离线兜底结果';
+      card.status.style.color = '#b45309';
+    } else {
+      card.status.textContent = '';
+      card.status.style.color = '#16a34a';
+    }
     renderStructure(card, result);
     positionPanel(card.card, card.rect);
   }

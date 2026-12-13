@@ -21,6 +21,8 @@
     PATTERNS: 'pm:patterns',
     META: 'pm:meta',
     DIAG: 'pm:diag',
+    // 翻译结果缓存：同一句子不重复调用模型（省钱）
+    CACHE: 'pm:cache',
     // 写入失败的兜底队列，每条记录一个独立 key：pm:pending:<uuid>
     PENDING_PREFIX: 'pm:pending:'
   };
@@ -52,7 +54,9 @@
     maxPatterns: 2000,
     maxPending: 200,
     maxHighlightPerPage: 2000,
-    maxDiagEntries: 40
+    maxDiagEntries: 40,
+    maxCacheEntries: 400,        // 翻译缓存最多存多少条
+    cacheTtlMs: 30 * 24 * 3600 * 1000  // 缓存有效期 30 天
   };
 
   /** 模型服务商预设：baseUrl 可留空使用默认值 */

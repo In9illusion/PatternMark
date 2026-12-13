@@ -324,7 +324,47 @@
 
     async function clearAll() {
       return enqueue(async () => {
-        await local.remove([PM.KEYS.WORDS, PM.KEYS.PATTERNS, PM.KEYS.DIAG]);
+        await local.remove([PM.KEYS.WORDS, PM.KEYS.PATTERNS, PM.KEYS.DIAG, PM.KEYS.CACHE]);
+        return { ok: true };
+      });
+    }
+
+    // --------------------------------------------------------------
+    // 翻译缓存：同一句子（同 provider/model/目标语言）只调用一次模型。
+    // 存在本地，30 天过期，最多 400 条，按最近使用淘汰。
+    // --------------------------------------------------------------
+    async function getCached(key) {
+      if (!key) return null;
+      const data = await read(PM.KEYS.CACHE);
+      const map = data[PM.KEYS.CACHE] || {};
+      const item = map[key];
+      if (!item || !item.value) return null;
+      if (Date.now() - (item.ts || 0) > PM.LIMITS.cacheTtlMs) return null;
+      return item.value;
+    }
+
+    async function putCached(key, value) {
+      if (!key || !value) return false;
+      return enqueue(async () => {
+        const data = await read(PM.KEYS.CACHE);
+        const map = data[PM.KEYS.CACHE] || {};
+        map[key] = { ts: Date.now(), value };
+        const kept = Object.entries(map)
+          .sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0))
+          .slice(0, PM.LIMITS.maxCacheEntries);
+        await write({ [PM.KEYS.CACHE]: Object.fromEntries(kept) });
+        return true;
+      });
+    }
+
+    async function cacheCount() {
+      const data = await read(PM.KEYS.CACHE);
+      return Object.keys(data[PM.KEYS.CACHE] || {}).length;
+    }
+
+    async function clearCache() {
+      return enqueue(async () => {
+        await local.remove(PM.KEYS.CACHE);
         return { ok: true };
       });
     }
@@ -355,6 +395,10 @@
       diag,
       listDiag,
       clearAll,
+      getCached,
+      putCached,
+      cacheCount,
+      clearCache,
       ensureMeta,
       _hashId: hashId
     };

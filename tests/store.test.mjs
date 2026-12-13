@@ -191,3 +191,44 @@ test('diag: 诊断日志环形缓冲', async () => {
   assert.equal(list.length, PM.LIMITS.maxDiagEntries);
   assert.equal(list[0].kind, 'k' + (PM.LIMITS.maxDiagEntries + 4));
 });
+
+test('cache: 写入后命中，且带 TTL', async () => {
+  const { store, chrome } = newStore();
+  const key = 'k1';
+  assert.equal(await store.getCached(key), null);
+  await store.putCached(key, { translation: '你好', pattern: { template: 'S+V' } });
+  const hit = await store.getCached(key);
+  assert.equal(hit.translation, '你好');
+  assert.equal(await store.cacheCount(), 1);
+
+  // 手工把时间戳改成过期
+  const map = chrome._data[PM.KEYS.CACHE];
+  map[key].ts = Date.now() - PM.LIMITS.cacheTtlMs - 1000;
+  chrome._data[PM.KEYS.CACHE] = map;
+  assert.equal(await store.getCached(key), null, '过期应视为未命中');
+});
+
+test('cache: 超过上限按最近使用淘汰', async () => {
+  const { store } = newStore();
+  const n = PM.LIMITS.maxCacheEntries + 5;
+  for (let i = 0; i < n; i += 1) {
+    await store.putCached('k' + i, { translation: 't' + i });
+  }
+  assert.equal(await store.cacheCount(), PM.LIMITS.maxCacheEntries);
+});
+
+test('cache: 空 key / 空值不写入', async () => {
+  const { store } = newStore();
+  assert.equal(await store.putCached('', { translation: 'x' }), false);
+  assert.equal(await store.putCached('k', null), false);
+  assert.equal(await store.cacheCount(), 0);
+});
+
+test('cache: 清空全部数据时一起清掉', async () => {
+  const { store } = newStore();
+  await store.putCached('k', { translation: 'x' });
+  await store.saveWord({ word: 'keep', sentence: 'a sentence', url: 'https://x' });
+  await store.clearAll();
+  assert.equal(await store.cacheCount(), 0);
+  assert.equal((await store.listWords()).length, 0);
+});

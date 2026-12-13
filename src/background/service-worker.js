@@ -105,13 +105,35 @@ const handlers = {
 
   async ANALYZE(msg) {
     const settings = await getSettings();
+    const provider = settings.provider || 'mock';
+    const sentence = String(msg.sentence || '');
+    // 只有真正调用模型时才需要缓存（mock 是本地计算，不花钱）
+    const cacheKey =
+      provider === 'mock'
+        ? null
+        : store._hashId([provider, settings.apiModel, settings.targetLang, sentence].join('|'));
+
+    if (cacheKey) {
+      const hit = await store.getCached(cacheKey);
+      if (hit) return Object.assign({ ok: true, cached: true }, hit);
+    }
+
     const result = await PM.translate.analyze({
-      sentence: msg.sentence,
+      sentence,
       settings,
       url: msg.url,
       title: msg.title
     });
+
+    if (cacheKey && !result.degraded) {
+      await store.putCached(cacheKey, result);
+    }
     return Object.assign({ ok: true }, result);
+  },
+
+  async CLEAR_CACHE() {
+    await store.clearCache();
+    return { ok: true };
   },
 
   async SETTINGS_GET() {
