@@ -407,7 +407,7 @@ async function main() {
   await sleep(400);
 
   // ---- 2. 网页阅读：高亮 + 翻译卡片 ---------------------------------
-  const page = await open(`http://127.0.0.1:${HTTP_PORT}/`, 1600, 900);
+  const page = await open(`http://127.0.0.1:${HTTP_PORT}/`, 1700, 1062);
   await waitFor(async () => evaluate(page.sessionId, "document.documentElement.getAttribute('data-pm-ready')"), 12000);
   await waitFor(async () => evaluate(page.sessionId, "document.querySelectorAll('.pm-hl-word').length >= 4"), 12000);
   await sleep(600);
@@ -460,7 +460,7 @@ async function main() {
       const card = document.getElementById('pm-root').shadowRoot.querySelector('.pm-card');
       const w = card.offsetWidth || 372;
       card.style.transition = 'none';
-      card.style.left = (window.innerWidth - w - 56) + 'px';
+      card.style.left = (window.innerWidth - w - 44) + 'px';
       card.style.top = '190px';
       return true;
     })()`
