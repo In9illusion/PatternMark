@@ -1,5 +1,10 @@
 # PatternMark · Chrome 英语学习扩展（Manifest V3）
 
+[官网](https://in9illusion.github.io/PatternMark/) · [隐私政策](https://in9illusion.github.io/PatternMark/privacy.html) · [帮助](https://in9illusion.github.io/PatternMark/support.html) · [最新版本](https://github.com/In9illusion/PatternMark/releases/latest)
+
+![tests](https://github.com/In9illusion/PatternMark/actions/workflows/tests.yml/badge.svg)
+![release](https://img.shields.io/github/v/release/In9illusion/PatternMark)
+
 PatternMark 是为「在浏览器里读英文」做的 Chrome 扩展。双击任意英文单词，它立刻被收录进单词本，同时记下所在的句子、来源网址和页面标题，不需要点任何确认；选中一句难句，立刻给出译文，并用 33 条本地规则提取句型模板（`Not until… did`、`It is + adj. + that…` 等），模板可编辑、可去重，慢慢累积成你自己的句型库。之后在任何网页上，已学单词会被高亮，已学句型会把相似结构标出来。PDF 也能用：内置基于 PDF.js 的阅读器，双击取词、选中翻译、已学词高亮全部照常。
 
 所有数据只存在浏览器本地（`chrome.storage.local`），不经过任何服务器；翻译默认离线模拟，想接 DeepSeek / OpenAI / Ollama 时填自己的 Key 即可。
