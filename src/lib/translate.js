@@ -40,7 +40,7 @@
         role: 'system',
         content:
           '你是一位英语教学助手。请分析用户给出的英文句子，输出严格 JSON（不要 markdown 代码块），格式：\n' +
-          '{"translation": "地道中文翻译", "pattern": {"name": "句型名称", "template": "句型模板，用 S+V+O / adj. / that-clause 这类占位符", "tip": "一句中文说明，40字以内"}, ' +
+          '{"translation": "地道中文翻译", "pattern": {"name": "句型名称", "template": "句型模板，用 S+V+O / adj. / that-clause 这类占位符", "tip": "一句中文说明，40字以内", "tipEn": "one-sentence English explanation, at most 30 words"}, ' +
           '"segments": [{"text": "Not until", "role": "Conj"}, {"text": "we", "role": "S"}]}\n' +
           'segments 的规则：\n' +
           '1. 按原文顺序切分原句，只切分、不翻译、不增删词；把所有 text 用空格连起来必须能还原原句。\n' +
@@ -111,7 +111,8 @@
         pattern: {
           name: String(p.name || ''),
           template: String(p.template || ''),
-          tip: String(p.tip || '')
+          tip: String(p.tip || ''),
+          tipEn: String(p.tipEn || p.tip_en || '')
         },
         segmentResult: PM.segments ? PM.segments.normalizeSegments(parsed.segments, sentence) : null
       };
@@ -151,6 +152,7 @@
           name: llm.pattern.name || local.name,
           template: llm.pattern.template || local.template,
           tip: llm.pattern.tip || local.tip,
+          tipEn: llm.pattern.tipEn || local.tipEn || '',
           // 规则命中时仍然用规则去匹配页面上的相似结构
           src: local.src,
           flags: local.flags,
@@ -173,5 +175,55 @@
     }
   }
 
-  PM.translate = { analyze, mockTranslate, extractJson, buildPrompt };
+  /**
+   * 单个单词的释义（存进单词本，供导出练习册使用）。
+   * 默认 mock 不联网，返回 null。
+   */
+  async function translateWord({ word, sentence, settings }) {
+    const provider = (settings && settings.provider) || 'mock';
+    if (provider === 'mock') return null;
+    const baseUrl = (settings.apiBaseUrl || DEFAULT_BASE[provider] || '').replace(/\/+$/, '');
+    const model = settings.apiModel || DEFAULT_MODEL[provider] || '';
+    if (!baseUrl) throw new Error('未配置 API Base URL');
+    if (!model) throw new Error('未配置模型名称');
+    if (provider !== 'ollama' && !settings.apiKey) throw new Error('未配置 API Key');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const resp = await fetch(baseUrl + '/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(settings.apiKey ? { Authorization: 'Bearer ' + settings.apiKey } : {})
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          messages: [
+            {
+              role: 'system',
+              content:
+                '你是一部英汉词典。输出严格 JSON（不要 markdown 代码块）：' +
+                '{"zh":"中文释义，含词性，20字以内","en":"short English definition, at most 20 words"}'
+            },
+            { role: 'user', content: 'word: ' + word + '\nsentence: ' + (sentence || '') }
+          ]
+        }),
+        signal: controller.signal
+      });
+      if (!resp.ok) throw new Error('释义接口 ' + resp.status);
+      const data = await resp.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content
+        : '';
+      const parsed = extractJson(content);
+      if (!parsed) throw new Error('释义返回无法解析');
+      return { zh: String(parsed.zh || ''), en: String(parsed.en || '') };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  PM.translate = { analyze, mockTranslate, extractJson, buildPrompt, translateWord };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

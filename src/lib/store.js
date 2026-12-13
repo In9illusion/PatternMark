@@ -64,6 +64,26 @@
       return Object.values(map).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     }
 
+    async function getWord(key) {
+      const data = await read(PM.KEYS.WORDS);
+      const map = data[PM.KEYS.WORDS] || {};
+      return map[key] || null;
+    }
+
+    /** 写入/更新单词释义（中英），供导出练习册用 */
+    async function updateWordMeaning(key, meaning) {
+      if (!key || !meaning) return { ok: false, error: 'invalid-args' };
+      return enqueue(async () => {
+        const data = await read(PM.KEYS.WORDS);
+        const map = data[PM.KEYS.WORDS] || {};
+        const rec = map[key];
+        if (!rec) return { ok: false, error: 'not-found' };
+        rec.meaning = Object.assign({}, rec.meaning || {}, meaning, { ts: Date.now() });
+        await write({ [PM.KEYS.WORDS]: map });
+        return { ok: true, word: rec };
+      });
+    }
+
     async function listPatterns() {
       const data = await read(PM.KEYS.PATTERNS);
       const map = data[PM.KEYS.PATTERNS] || {};
@@ -381,6 +401,8 @@
       getSettings,
       setSettings,
       listWords,
+      getWord,
+      updateWordMeaning,
       listPatterns,
       countWords,
       saveWord,

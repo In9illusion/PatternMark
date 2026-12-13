@@ -66,6 +66,10 @@ const handlers = {
       if (res.isNew) {
         store.diag({ kind: 'word-new', word: res.word, url: payload.url });
       }
+      // 后台补一条中英释义（不阻塞保存，失败就算了；mock 模式不联网）
+      if (!res.duplicate) {
+        enrichWord(res.key, res.word, payload.sentence).catch(() => undefined);
+      }
     } else {
       store.diag({ kind: 'word-fail', error: res.error, word: payload.word });
     }
@@ -268,8 +272,33 @@ async function countPending() {
   }
 }
 
-async function flushPending() {
+/**
+ * 后台补一条中英释义（只对配置了模型的用户生效）。
+ * 用缓存避免重复请求；失败静默，不影响存词。
+ */
+async function enrichWord(key, word, sentence) {
   try {
+    const settings = await getSettings();
+    if (!settings || settings.provider === 'mock') return;
+    const rec = await store.getWord(key);
+    if (!rec || (rec.meaning && (rec.meaning.zh || rec.meaning.en))) return;
+
+    const cacheKey = store._hashId(['word', settings.provider, settings.apiModel, key].join('|'));
+    const cached = await store.getCached(cacheKey);
+    if (cached) {
+      await store.updateWordMeaning(key, cached);
+      return;
+    }
+    const meaning = await PM.translate.translateWord({ word, sentence, settings });
+    if (!meaning || (!meaning.zh && !meaning.en)) return;
+    await store.updateWordMeaning(key, meaning);
+    await store.putCached(cacheKey, meaning);
+  } catch (_err) {
+    /* 静默失败：下次保存/导出时再补 */
+  }
+}
+
+async function flushPending() {  try {
     const res = await store.drainPending({
       word: async (payload) => {
         await store.saveWord(payload);

@@ -429,6 +429,7 @@
       background: #f8fafc; }
     .pm-template:focus { outline: 2px solid #f59e0b; outline-offset: 1px; background: #fff; }
     .pm-tip { color: #64748b; font-size: 12px; }
+    .pm-tip-en { color: #94a3b8; font-size: 11.5px; margin-top: -2px; }
     .pm-src-tag { margin-left: 6px; font-size: 9px; font-weight: 600; letter-spacing: 0;
       color: #94a3b8; text-transform: none; }
     .pm-segline { line-height: 2; font-size: 14px; color: #0f172a; }
@@ -448,6 +449,7 @@
       color: #475569; }
     .pm-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
     .pm-legend-label { font-weight: 700; color: #0f172a; min-width: 66px; }
+    .pm-legend-en { color: #94a3b8; font-size: 10.5px; }
     .pm-legend-words { color: #475569; }
     .pm-seg-hint { font-size: 11px; color: #94a3b8; line-height: 1.6; }
     .pm-actions { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
@@ -571,6 +573,8 @@
 
     const tip = el('div', 'pm-tip', (data.pattern && data.pattern.tip) || '');
     body.appendChild(tip);
+    const tipEn = el('div', 'pm-tip pm-tip-en', (data.pattern && data.pattern.tipEn) || '');
+    body.appendChild(tipEn);
 
     const actions = el('div', 'pm-actions');
     const saveBtn = el('button', 'pm-btn primary', '保存句型');
@@ -589,7 +593,7 @@
 
     const ctx = Object.assign({}, data, {
       card, input, saveBtn, copyBtn, status, trans, tip, head,
-      rowStruct, segLine, legend, structTag
+      rowStruct, segLine, legend, structTag, tipEn
     });
     state.card = ctx;
 
@@ -628,6 +632,7 @@
     if (pattern) {
       card.input.value = pattern.template || '';
       card.tip.textContent = pattern.tip || '';
+      card.tipEn.textContent = pattern.tipEn || '';
       if (!pattern.src) card.input.placeholder = '这条句型没有匹配规则，只会在库里保存';
     }
     card.saveBtn.disabled = false;
@@ -699,6 +704,7 @@
       dot.style.background = meta.color || '#94a3b8';
       row.appendChild(dot);
       row.appendChild(el('span', 'pm-legend-label', meta.label || role));
+      if (meta.en) row.appendChild(el('span', 'pm-legend-en', meta.en));
       row.appendChild(el('span', 'pm-legend-words', Array.from(new Set(words)).join('、')));
       card.legend.appendChild(row);
     }

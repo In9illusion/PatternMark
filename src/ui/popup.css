@@ -4,7 +4,7 @@ html, body {
   margin: 0;
   padding: 0;
   width: 400px;
-  max-height: 600px;
+  height: 600px;
   overflow: hidden;
   background: #f8fafc;
   color: #0f172a;
@@ -12,6 +12,23 @@ html, body {
 }
 
 body { display: flex; flex-direction: column; }
+
+/* 单词太多时要有可滚动的列表：flex 子项必须能收缩，否则会被 body 裁掉 */
+main { min-height: 0; }
+.pane { min-height: 0; }
+
+.list::-webkit-scrollbar,
+#pane-settings::-webkit-scrollbar { width: 9px; }
+.list::-webkit-scrollbar-thumb,
+#pane-settings::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 5px;
+  border: 2px solid #fff;
+}
+.list::-webkit-scrollbar-thumb:hover,
+#pane-settings::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.list::-webkit-scrollbar-track,
+#pane-settings::-webkit-scrollbar-track { background: transparent; }
 
 .hdr {
   display: flex;
@@ -114,6 +131,12 @@ main { flex: 1; overflow: hidden; background: #fff; }
   max-height: 54px;
   overflow: hidden;
   cursor: pointer;
+}
+
+.item-meaning {
+  color: #2c82b2;
+  font-size: 12px;
+  margin-top: 2px;
 }
 
 .item-meta { color: #94a3b8; font-size: 11px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

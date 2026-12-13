@@ -114,11 +114,11 @@ const TRANSLATION_JSON = {
 };
 
 const WORDS = [
-  ['resilience', 'The committee concluded that resilience is built through repeated small failures.', 3],
-  ['patience', 'The committee concluded that resilience is built through repeated small failures.', 2],
-  ['committee', 'The committee concluded that resilience is built through repeated small failures.', 1],
-  ['perspective', 'A perspective you had not considered before is worth writing down.', 1],
-  ['pronounce', 'A word you could not pronounce, a construction you had to reread.', 1]
+  ['resilience', 'The committee concluded that resilience is built through repeated small failures.', 3, 'n. 韧性；恢复力', 'the ability to recover quickly'],
+  ['patience', 'The committee concluded that resilience is built through repeated small failures.', 2, 'n. 耐心；忍耐力', 'the ability to wait calmly'],
+  ['committee', 'The committee concluded that resilience is built through repeated small failures.', 1, 'n. 委员会', 'a group appointed to decide'],
+  ['perspective', 'A perspective you had not considered before is worth writing down.', 1, 'n. 视角；观点', 'a way of viewing things'],
+  ['pronounce', 'A word you could not pronounce, a construction you had to reread.', 1, 'v. 发音', 'to make the sound of a word']
 ];
 
 // ----------------------------------------------------------------------
@@ -296,12 +296,13 @@ async function main() {
 
   const baseTime = Date.now();
   const wordsMap = {};
-  WORDS.forEach(([word, sentence, count], index) => {
+  WORDS.forEach(([word, sentence, count, zh, en], index) => {
     const key = word.toLowerCase();
     wordsMap[key] = {
       key,
       word,
       count,
+      meaning: { zh, en, ts: baseTime },
       createdAt: baseTime - index * 1000,
       updatedAt: baseTime - index * 1000,
       lastUrl: `http://127.0.0.1:${HTTP_PORT}/`,
@@ -439,6 +440,48 @@ async function main() {
   await waitFor(async () => evaluate(popup.sessionId, "document.querySelectorAll('#word-list .item').length >= 5"), 12000);
   await sleep(700);
   await shoot(popup.sessionId, 'popup.png');
+
+  // ---- 3.5 导出练习册页面 -------------------------------------------
+  const exporter = await open(extBase + '/src/ui/export.html', 900, 1200);
+  await waitFor(async () => evaluate(exporter.sessionId, "document.querySelectorAll('#rows .row').length >= 5"), 12000);
+  await sleep(600);
+  await shoot(exporter.sessionId, 'export.png');
+
+  // ---- 3.6 验证弹窗列表真的能滚动（塞 20 个词后检查 scrollHeight）----
+  const bulk = {};
+  for (let i = 0; i < 20; i += 1) {
+    bulk['demo' + i] = {
+      key: 'demo' + i,
+      word: 'demo' + i,
+      count: 1,
+      createdAt: baseTime,
+      updatedAt: baseTime,
+      contexts: [{ sentence: 'demo sentence ' + i, url: 'https://example.com', title: 'demo', ts: baseTime }]
+    };
+  }
+  await evaluate(
+    popup.sessionId,
+    `chrome.storage.local.get('pm:words').then((d) => chrome.storage.local.set({
+      'pm:words': Object.assign({}, d['pm:words'] || {}, ${JSON.stringify(bulk)})
+    })).then(() => true)`
+  );
+  await cdp.send('Page.reload', {}, popup.sessionId);
+  await sleep(1000);
+  const scrollInfo = await evaluate(
+    popup.sessionId,
+    `(() => {
+      const list = document.querySelector('.list');
+      if (!list) return null;
+      const style = getComputedStyle(list);
+      return {
+        clientHeight: list.clientHeight,
+        scrollHeight: list.scrollHeight,
+        overflowY: style.overflowY,
+        canScroll: list.scrollHeight > list.clientHeight
+      };
+    })()`
+  );
+  console.log('popup list scroll:', JSON.stringify(scrollInfo));
 
   // ---- 4. PDF 阅读器 -------------------------------------------------
   const printTarget = await open(`http://127.0.0.1:${HTTP_PORT}/pdf-source.html`, 900, 1200);

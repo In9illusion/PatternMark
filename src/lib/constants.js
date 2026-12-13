@@ -12,7 +12,7 @@
 
   const PM = (root.PM = root.PM || {});
 
-  PM.VERSION = '1.1.0';
+  PM.VERSION = '1.2.0';
 
   /** chrome.storage.local 的键名（全部集中在这里，避免拼写错误） */
   PM.KEYS = {

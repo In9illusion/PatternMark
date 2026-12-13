@@ -168,6 +168,12 @@
       item.appendChild(top);
 
       const ctx = (rec.contexts && rec.contexts[0]) || null;
+      if (rec.meaning && (rec.meaning.zh || rec.meaning.en)) {
+        const meaning = document.createElement('div');
+        meaning.className = 'item-meaning';
+        meaning.textContent = [rec.meaning.zh, rec.meaning.en].filter(Boolean).join(' · ');
+        item.appendChild(meaning);
+      }
       if (ctx && ctx.sentence) {
         const sentence = document.createElement('div');
         sentence.className = 'item-sentence';
@@ -492,6 +498,10 @@
       } else {
         setStatus('清空失败', true);
       }
+    });
+
+    $('btn-pdf').addEventListener('click', () => {
+      chrome.tabs.create({ url: chrome.runtime.getURL('src/ui/export.html') }).catch(() => undefined);
     });
 
     $('btn-export').addEventListener('click', async () => {

@@ -16,15 +16,15 @@
   const ROLE_ORDER = ['S', 'V', 'O', 'C', 'Adj', 'Adv', 'Prep', 'Conj', 'Other'];
 
   const ROLE_META = {
-    S: { label: '主语', color: '#1d4ed8' },
-    V: { label: '谓语', color: '#dc2626' },
-    O: { label: '宾语', color: '#15803d' },
-    C: { label: '表语/补语', color: '#7c3aed' },
-    Adj: { label: '定语/形容词', color: '#c2410c' },
-    Adv: { label: '状语/副词', color: '#0f766e' },
-    Prep: { label: '介词短语', color: '#475569' },
-    Conj: { label: '连词/引导词', color: '#be185d' },
-    Other: { label: '其他', color: '#94a3b8' }
+    S: { label: '主语', en: 'Subject', color: '#1d4ed8' },
+    V: { label: '谓语', en: 'Verb', color: '#dc2626' },
+    O: { label: '宾语', en: 'Object', color: '#15803d' },
+    C: { label: '表语/补语', en: 'Complement', color: '#7c3aed' },
+    Adj: { label: '定语/形容词', en: 'Adjective', color: '#c2410c' },
+    Adv: { label: '状语/副词', en: 'Adverb', color: '#0f766e' },
+    Prep: { label: '介词短语', en: 'Prepositional', color: '#475569' },
+    Conj: { label: '连词/引导词', en: 'Conjunction', color: '#be185d' },
+    Other: { label: '其他', en: 'Other', color: '#94a3b8' }
   };
 
   /** 模型可能返回这些别名，统一映射到规范 role */
