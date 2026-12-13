@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PatternMark 隐私政策</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 20px 80px;
+    background: #f7fafc; color: #111827;
+    font: 16px/1.8 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; background: #fff; padding: 48px 44px 56px;
+         border-radius: 16px; box-shadow: 0 8px 30px rgba(15,23,42,.07); }
+  .badge { display: inline-block; background: linear-gradient(135deg,#9bd3ef,#46a5d8);
+           color:#fff; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+           padding: 3px 8px; border-radius: 6px; }
+  h1 { font-size: 30px; line-height: 1.3; margin: 14px 0 6px; }
+  .date { color: #6b7280; font-size: 14px; margin-bottom: 28px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-top: 8px; border-top: 1px solid #eef2f7; }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  p, li { color: #1f2937; }
+  ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  code { background: #f1f5f9; border-radius: 4px; padding: 1px 5px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  th { color: #6b7280; font-weight: 600; }
+  .callout { background: #f0f9ff; border-left: 3px solid #46a5d8; padding: 12px 16px;
+             border-radius: 0 8px 8px 0; margin: 16px 0; }
+  footer { margin-top: 40px; color: #9ca3af; font-size: 13px; }
+  a { color: #2c82b2; }
+  @media (max-width: 640px) { main { padding: 32px 20px 40px; } h1 { font-size: 24px; } }
+  @media print { body { background: #fff; padding: 0; } main { box-shadow: none; padding: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">PM</span>
+  <h1>PatternMark 隐私政策</h1>
+  <div class="date">最后更新：2026-12-13 · 适用于 PatternMark Chrome 扩展 1.2.1 及以后版本</div>
+
+  <div class="callout">
+    <strong>一句话总结：</strong>默认情况下，本扩展不联网、不上传、不追踪，所有数据只保存在你本机的浏览器里。只有当你自己在设置中填入第三方模型 API Key 时，你主动选中的句子才会被发送到那家服务商。
+  </div>
+
+  <h2>一、本扩展保存的数据</h2>
+  <p>以下数据全部写入浏览器的 <code>chrome.storage.local</code>，只存在于你的设备上：</p>
+  <table>
+    <tr><th>数据</th><th>内容</th><th>用途</th></tr>
+    <tr><td>单词记录</td><td>单词、所在句子、来源网址、页面标题、收录次数、释义</td><td>单词本、导出练习册</td></tr>
+    <tr><td>句型记录</td><td>句型模板、说明、例句、译文</td><td>句型库</td></tr>
+    <tr><td>设置</td><td>功能开关、站点暂停列表、模型服务商与 API Key</td><td>记住你的偏好</td></tr>
+    <tr><td>翻译缓存</td><td>你选中过的句子及其翻译结果</td><td>避免重复请求、节省费用</td></tr>
+  </table>
+  <p>开发者无法读取这些数据：本扩展没有服务器，也不包含把数据上传到别处的代码。</p>
+
+  <h2>二、数据何时会离开你的设备</h2>
+  <p><strong>只有一种情况：</strong>你在「设置 → 翻译 / 句型模型」中把服务商从「模拟数据」改为 DeepSeek、OpenAI、Ollama 或自定义地址，并填入对应的 API Key。</p>
+  <ul>
+    <li>当你选中句子触发翻译时，<strong>该句子的文本</strong>和你设定的目标语言会发送到你配置的接口地址；</li>
+    <li>API Key 作为请求的鉴权头一并发送；</li>
+    <li>数据如何处理由该服务商的隐私政策决定，开发者不参与、也无法获取。</li>
+  </ul>
+  <p>如果你保持默认的「模拟数据」，本扩展不会发起任何网络请求。</p>
+
+  <h2>三、本扩展不收集的内容</h2>
+  <ul>
+    <li>不收集账号、邮箱、手机号或设备标识；</li>
+    <li>不记录浏览历史（只保存你主动双击或选中的那个页面地址与句子）；</li>
+    <li>无统计分析、无埋点、无广告、无第三方追踪 SDK。</li>
+  </ul>
+
+  <h2>四、权限说明</h2>
+  <table>
+    <tr><th>权限</th><th>为什么需要</th></tr>
+    <tr><td>读取网页内容</td><td>在你双击单词或选中句子时读取那一小段文本；不扫描、不上传整页内容</td></tr>
+    <tr><td><code>storage</code></td><td>把单词本、句型库、设置保存在本机</td></tr>
+    <tr><td><code>webNavigation</code></td><td>识别当前打开的是否为 PDF，以便切换到内置阅读器</td></tr>
+    <tr><td><code>contextMenus</code></td><td>提供右键存词 / 存句菜单</td></tr>
+    <tr><td><code>clipboardRead</code></td><td>仅当你点击「剪贴板」按钮时读取一次，用于在 Chrome 原生 PDF 查看器中保存内容</td></tr>
+  </table>
+
+  <h2>五、数据保留与删除</h2>
+  <ul>
+    <li>在扩展弹窗「设置」中点击「清空全部数据」，会删除单词本、句型库、缓存与诊断日志；</li>
+    <li>卸载扩展会删除 <code>chrome.storage.local</code> 中的全部数据；</li>
+    <li>API Key 只保存在本机，可随时在设置中清空；</li>
+    <li>翻译缓存默认保留 30 天，最多 400 条，超出按最近使用淘汰。</li>
+  </ul>
+
+  <h2>六、儿童隐私</h2>
+  <p>本扩展不面向 13 岁以下儿童，也不收集任何个人信息。</p>
+
+  <h2>七、政策变更</h2>
+  <p>如果本政策发生实质性变化，会更新本页顶部的日期，并在项目的代码仓库提交记录中可见。</p>
+
+  <h2>八、联系方式</h2>
+  <p>如有隐私相关问题，请通过项目仓库的 Issues 反馈：<br>
+  <a href="https://github.com/In9illusion/PatternMark/issues">github.com/In9illusion/PatternMark/issues</a></p>
+
+  <h2>English Summary</h2>
+  <p>PatternMark stores your vocabulary, sentence patterns, settings and translation cache <strong>only</strong> in <code>chrome.storage.local</code> on your device. By default it makes <strong>no network requests</strong>.</p>
+  <p>If — and only if — you configure a third-party model provider (DeepSeek, OpenAI, Ollama or a custom OpenAI-compatible endpoint) and enter an API key, the sentence you select is sent to that endpoint together with your target language, and the key is sent as an authentication header. The developer operates no server and has no access to this data.</p>
+  <p>No accounts, no analytics, no tracking, no ads, no third-party SDKs. Delete your data via “清空全部数据” in the extension settings, or by uninstalling the extension.</p>
+
+  <footer>PatternMark · Chrome Extension · PolyForm Noncommercial 1.0.0</footer>
+</main>
+</body>
+</html>
