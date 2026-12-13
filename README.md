@@ -8,11 +8,12 @@ PatternMark 是为「在浏览器里读英文」做的 Chrome 扩展。双击任
 |---|---|
 | **记词** | 双击 → 单词 + 所在句子 + 来源，无确认弹窗 |
 | **句型** | 选中句子 → 译文 + 可编辑模板 → 句型库 |
+| **结构** | 原句按成分着色（S/V/O/C/Adj/Adv/Prep/Conj），附成分清单 |
 | **复习** | 任意网页自动高亮已学单词、标记相似句型 |
 | **PDF** | 内置 PDF.js 阅读器；Chrome 原生查看器另有剪贴板兜底 |
 | **隐私** | 全部本地存储，无账号、无上传、无追踪 |
 
-> 79 条单元测试 + jsdom 全链路测试 + 真实 Chrome 端到端测试（21 项）。
+> 90 条单元测试 + jsdom 全链路测试 + 真实 Chrome 端到端测试（21 项）。
 
 ## 截图
 
@@ -116,7 +117,8 @@ PatternMark/
 - **本地规则先行**（`patterns.js`，33 条规则，按「具体→一般」排序，命中第一条）：
   `Not until…did`、`It was not until…that`、`Only when…did`、`Hardly/Scarcely…when`、`No sooner…than`、否定副词倒装、`Not only…but also`、`so/such…that`、`too…to`、`enough to`、`the more…the more`、`as…as`、`It takes…to`、`It is said that`、`It seems that`、虚拟语气 `It is necessary that`、形式主语 `It is + adj. + that`、`be + adj. + that`、`There is/are…that`、`There is no doubt that`、`whether…or`、`What` 从句、`with` 复合结构、非谓语完成式、`If only / I wish`、`would rather`、定语从句、`so do I`、`so that`、让步、条件……
   每条规则都带 `name / template / tip / confidence / test(RegExp)`，`test` 的 `source` 会存进句型记录，供后续页面标记「相似结构」复用。
-- **卡片**：原文、译文、**可编辑的句型模板**、说明、`保存句型`（Ctrl/Cmd+Enter）、`复制译文`。模板按字符串去重，同一条句型反复保存只追加例句（最多 5 条）。
+- **卡片**：原文、译文、**句子成分着色**（S/V/O/C/Adj/Adv/Prep/Conj + 成分清单）、**可编辑的句型模板**、说明、`保存句型`（Ctrl/Cmd+Enter）、`复制译文`。模板按字符串去重，同一条句型反复保存只追加例句（最多 5 条）。
+- **成分标注的来源**：配置了模型时，让模型在同一个 JSON 里返回 `segments`（每个成分的文本 + 角色），并校验「拼接后必须还原原句」；离线或模型失败时退回本地基础标注（只标高置信度的连词、介词、-ly 副词），UI 上会标「模型标注 / 基础标注」。
 - **LLM 阶段**：设置里把 provider 从 `mock` 换成 `deepseek` / `openai` / `ollama` / `custom`，填 Base URL、模型名、API Key 即生效。SW 里发 `chat/completions`，要求模型返回严格 JSON（译文 + name/template/tip），失败自动降级为模拟结果并标记「离线兜底结果」。规则匹配始终保留，用于页面上的结构标记。
 
 ---
@@ -227,9 +229,10 @@ Key 只存在本机 `chrome.storage.local`，请求由 service worker 发出（�
 ## 10. 测试
 
 ```bash
-# 1) 纯逻辑 + 清单完整性（79 条）
+# 1) 纯逻辑 + 清单完整性（90 条）
 node tests/text.test.mjs        # 16 条：单词判定 / 句子切分 / PDF 换行
 node tests/patterns.test.mjs    # 39 条：33 条句型规则 + 兜底 + 正则可重建
+node tests/segments.test.mjs    # 11 条：句子成分标注（角色别名 / 校验 / 离线基础标注）
 node tests/store.test.mjs       # 16 条：并发写入不丢词 / 去重 / 兜底队列 / 导入导出
 node tests/manifest.test.mjs    #  8 条：manifest 合法性、引用文件、权限、依赖顺序
 

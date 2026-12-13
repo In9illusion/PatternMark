@@ -13,6 +13,7 @@ importScripts(
   '../lib/constants.js',
   '../lib/text.js',
   '../lib/patterns.js',
+  '../lib/segments.js',
   '../lib/translate.js',
   '../lib/store.js'
 );

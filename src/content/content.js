@@ -392,7 +392,7 @@
     .pm-toast.ok { background: #065f46; }
     .pm-toast.warn { background: #92400e; }
     .pm-toast.err { background: #991b1b; }
-    .pm-card { position: fixed; width: 372px; max-width: calc(100vw - 20px); background: #fff;
+    .pm-card { position: fixed; width: 420px; max-width: calc(100vw - 20px); background: #fff;
       color: #111827; border-radius: 12px; overflow: hidden; pointer-events: auto;
       box-shadow: 0 16px 48px rgba(15,23,42,.24), 0 0 0 1px rgba(15,23,42,.08);
       font: 13px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
@@ -418,6 +418,27 @@
       background: #f8fafc; }
     .pm-template:focus { outline: 2px solid #f59e0b; outline-offset: 1px; background: #fff; }
     .pm-tip { color: #64748b; font-size: 12px; }
+    .pm-src-tag { margin-left: 6px; font-size: 9px; font-weight: 600; letter-spacing: 0;
+      color: #94a3b8; text-transform: none; }
+    .pm-segline { line-height: 2; font-size: 14px; color: #0f172a; }
+    .pm-seg { border-radius: 4px; padding: 1px 3px; font-weight: 600;
+      color: var(--seg-fg, inherit); background: var(--seg-bg, transparent);
+      box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+    .pm-seg[data-role="S"] { --seg-fg: #1d4ed8; --seg-bg: rgba(37, 99, 235, .13); }
+    .pm-seg[data-role="V"] { --seg-fg: #b91c1c; --seg-bg: rgba(220, 38, 38, .12); }
+    .pm-seg[data-role="O"] { --seg-fg: #15803d; --seg-bg: rgba(22, 163, 74, .13); }
+    .pm-seg[data-role="C"] { --seg-fg: #6d28d9; --seg-bg: rgba(124, 58, 237, .13); }
+    .pm-seg[data-role="Adj"] { --seg-fg: #c2410c; --seg-bg: rgba(234, 88, 12, .13); }
+    .pm-seg[data-role="Adv"] { --seg-fg: #0f766e; --seg-bg: rgba(13, 148, 136, .13); }
+    .pm-seg[data-role="Prep"] { --seg-fg: #475569; --seg-bg: rgba(100, 116, 139, .12); }
+    .pm-seg[data-role="Conj"] { --seg-fg: #be185d; --seg-bg: rgba(219, 39, 119, .12); }
+    .pm-legend { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+    .pm-legend-item { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px;
+      color: #475569; }
+    .pm-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+    .pm-legend-label { font-weight: 700; color: #0f172a; min-width: 66px; }
+    .pm-legend-words { color: #475569; }
+    .pm-seg-hint { font-size: 11px; color: #94a3b8; line-height: 1.6; }
     .pm-actions { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
     .pm-btn { border: 0; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600;
       cursor: pointer; background: #e2e8f0; color: #0f172a; }
@@ -515,6 +536,19 @@
     rowTrans.appendChild(trans);
     body.appendChild(rowTrans);
 
+    // 句子成分标注：颜色区分 S/V/O/C/Adj/Adv/Prep/Conj
+    const rowStruct = el('div', 'pm-row');
+    const structLabel = el('div', 'pm-label', '句子成分');
+    const structTag = el('span', 'pm-src-tag', '');
+    structLabel.appendChild(structTag);
+    rowStruct.appendChild(structLabel);
+    const segLine = el('div', 'pm-segline', '');
+    const legend = el('div', 'pm-legend', '');
+    rowStruct.appendChild(segLine);
+    rowStruct.appendChild(legend);
+    if (data.loading) rowStruct.style.display = 'none';
+    body.appendChild(rowStruct);
+
     const rowPattern = el('div', 'pm-row');
     rowPattern.appendChild(el('div', 'pm-label', '句型模板（可直接编辑）'));
     const input = el('input', 'pm-template');
@@ -542,7 +576,10 @@
     card.appendChild(body);
     state.shadow.appendChild(card);
 
-    const ctx = Object.assign({}, data, { card, input, saveBtn, copyBtn, status, trans, tip, head });
+    const ctx = Object.assign({}, data, {
+      card, input, saveBtn, copyBtn, status, trans, tip, head,
+      rowStruct, segLine, legend, structTag
+    });
     state.card = ctx;
 
     saveBtn.addEventListener('click', () => savePatternFromCard());
@@ -586,7 +623,70 @@
     card.copyBtn.disabled = false;
     card.status.textContent = result && result.degraded ? '离线兜底结果' : '';
     card.status.style.color = result && result.degraded ? '#b45309' : '#16a34a';
+    renderStructure(card, result);
     positionPanel(card.card, card.rect);
+  }
+
+  /**
+   * 渲染「句子成分」：彩色标注 + 图例清单。
+   * 数据来自 translate 的 segments（模型标注或离线基础标注）。
+   */
+  function renderStructure(card, result) {
+    if (!card || !card.segLine) return;
+    const segs = (result && result.segments) || [];
+    const source = result && result.segmentsSource;
+    card.rowStruct.style.display = '';
+    card.segLine.textContent = '';
+    card.legend.textContent = '';
+    card.structTag.textContent = source === 'llm' ? '模型标注' : (segs.length ? '基础标注' : '');
+
+    if (!segs.length) {
+      card.segLine.appendChild(
+        el('span', 'pm-seg-hint', '接入模型后，这里会按 S / V / O / C / Adj / Adv 给句子着色。')
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const seg of segs) {
+      const role = seg.role || 'Other';
+      if (role === 'Other') {
+        frag.appendChild(document.createTextNode(seg.text + ' '));
+        continue;
+      }
+      const span = el('span', 'pm-seg', seg.text);
+      span.dataset.role = role;
+      span.title = ((PM.segments && PM.segments.ROLE_META[role]) || {}).label || role;
+      frag.appendChild(span);
+      frag.appendChild(document.createTextNode(' '));
+    }
+    card.segLine.appendChild(frag);
+
+    const groups = new Map();
+    for (const seg of segs) {
+      if (!seg.role || seg.role === 'Other') continue;
+      if (!groups.has(seg.role)) groups.set(seg.role, []);
+      groups.get(seg.role).push(seg.text);
+    }
+
+    const metaAll = (PM.segments && PM.segments.ROLE_META) || {};
+    const order = (PM.segments && PM.segments.ROLE_ORDER) || [];
+    for (const role of order) {
+      const words = groups.get(role);
+      if (!words) continue;
+      const meta = metaAll[role] || {};
+      const row = el('div', 'pm-legend-item');
+      const dot = el('span', 'pm-dot');
+      dot.style.background = meta.color || '#94a3b8';
+      row.appendChild(dot);
+      row.appendChild(el('span', 'pm-legend-label', meta.label || role));
+      row.appendChild(el('span', 'pm-legend-words', Array.from(new Set(words)).join('、')));
+      card.legend.appendChild(row);
+    }
+
+    if (!card.legend.childNodes.length) {
+      card.legend.appendChild(el('div', 'pm-seg-hint', '这条句子没有识别出可标注的成分。'));
+    }
   }
 
   async function savePatternFromCard() {

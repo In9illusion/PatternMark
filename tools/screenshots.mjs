@@ -99,7 +99,18 @@ const TRANSLATION_JSON = {
     name: 'Not until … did 倒装',
     template: 'Not until + 时间/条件 + 助动词(did/does/do) + S + V',
     tip: '否定词 Not until 置于句首，主句要用部分倒装，把助动词提到主语前。'
-  }
+  },
+  segments: [
+    { text: 'Not until', role: 'Conj' },
+    { text: 'we', role: 'S' },
+    { text: 'slow down', role: 'V' },
+    { text: 'do', role: 'V' },
+    { text: 'we', role: 'S' },
+    { text: 'notice', role: 'V' },
+    { text: 'how much of a sentence', role: 'O' },
+    { text: 'we', role: 'S' },
+    { text: 'were skipping.', role: 'V' }
+  ]
 };
 
 const WORDS = [

@@ -40,8 +40,15 @@
         role: 'system',
         content:
           '你是一位英语教学助手。请分析用户给出的英文句子，输出严格 JSON（不要 markdown 代码块），格式：\n' +
-          '{"translation": "地道中文翻译", "pattern": {"name": "句型名称", "template": "句型模板，用 S+V+O / adj. / that-clause 这类占位符", "tip": "一句中文说明，40字以内"}}\n' +
-          '句型模板要抽象到可以复用的程度，例如 "Not until + 时间状语 + did + S + V"。'
+          '{"translation": "地道中文翻译", "pattern": {"name": "句型名称", "template": "句型模板，用 S+V+O / adj. / that-clause 这类占位符", "tip": "一句中文说明，40字以内"}, ' +
+          '"segments": [{"text": "Not until", "role": "Conj"}, {"text": "we", "role": "S"}]}\n' +
+          'segments 的规则：\n' +
+          '1. 按原文顺序切分原句，只切分、不翻译、不增删词；把所有 text 用空格连起来必须能还原原句。\n' +
+          '2. role 只能取：S（主语）、V（谓语）、O（宾语）、C（表语/补语）、Adj（定语/形容词）、Adv（状语/副词）、Prep（介词短语）、Conj（连词/引导词）、Other（其他）。\n' +
+          '3. 每个词只能出现在一个 segment 里；短语（如介词短语、不定式短语）要合成一个 segment。\n' +
+          '4. 从句引导词和它引导的整段分开标：引导词用 Conj，从句内部再按 S/V/O 标。\n' +
+          '5. 判断不了就用 Other，不要硬猜。\n' +
+          'pattern 的模板要抽象到可以复用的程度，例如 "Not until + 时间状语 + did + S + V"。'
       },
       {
         role: 'user',
@@ -105,7 +112,8 @@
           name: String(p.name || ''),
           template: String(p.template || ''),
           tip: String(p.tip || '')
-        }
+        },
+        segmentResult: PM.segments ? PM.segments.normalizeSegments(parsed.segments, sentence) : null
       };
     } finally {
       clearTimeout(timer);
@@ -120,11 +128,15 @@
     if (!s) return { translation: '', pattern: null, provider: 'mock' };
 
     const local = PM.patterns.extract(s);
+    const basic = PM.segments ? PM.segments.basicSegments(s) : [];
     const base = {
       translation: mockTranslate(s, settings && settings.targetLang),
       pattern: local,
       provider: 'mock',
-      degraded: false
+      degraded: false,
+      segments: basic,
+      segmentsSource: 'basic',
+      segmentsVerified: true
     };
 
     const provider = (settings && settings.provider) || 'mock';
@@ -132,6 +144,7 @@
 
     try {
       const llm = await callLLM({ sentence: s, settings });
+      const seg = llm.segmentResult;
       const merged = {
         translation: llm.translation || base.translation,
         pattern: Object.assign({}, local, {
@@ -144,6 +157,9 @@
           confidence: llm.pattern.template ? 0.95 : local.confidence,
           fromLLM: true
         }),
+        segments: seg && seg.segments.length ? seg.segments : basic,
+        segmentsSource: seg && seg.segments.length ? 'llm' : 'basic',
+        segmentsVerified: seg ? seg.verified : false,
         provider,
         degraded: false
       };
@@ -157,5 +173,5 @@
     }
   }
 
-  PM.translate = { analyze, mockTranslate, extractJson };
+  PM.translate = { analyze, mockTranslate, extractJson, buildPrompt };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
